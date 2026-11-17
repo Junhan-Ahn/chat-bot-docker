@@ -1,31 +1,50 @@
 # Local Llama RAG Chatbot — 교육용 POC
 
-Intel Core i5 (16GB RAM, CPU only)에서 시작해 NVIDIA L4 (24GB VRAM) 환경으로 확장하는 **완전 로컬 RAG 챗봇** 교육 프로젝트입니다.
+Windows CPU PC에서 로컬 Llama 모델을 실행하고, 이후 사내 문서 검색(RAG)과 챗봇 UI를 구축하는 단계별 학습 프로젝트입니다.
 
-## 개발 상태
-- **Stage 01:** 환경 설정 및 로컬 연결 테스트용 코드 제공 (사용자 PC에서 실행 확인 필요)
-- **Stage 02:** Llama 3.2 3B Q4 모델 다운로드 및 llama.cpp 실행 가이드 제공
-- **Stage 03:** localhost의 OpenAI 호환 API 사용 예제 제공
-- **Stage 04–12:** 순차 개발 예정. 아직 구현/테스트 완료 아님
+## 개발 환경
 
-> ⚠️ 이 저장소의 코드는 교육용 출발점입니다. 개인 PC에서의 실제 실행 테스트가 아직 이루어지지 않았습니다.
+- Windows / PowerShell, Intel Core i5-14400, 16GB RAM, GPU 없음
+- Python 3.11 가상환경: `D:\AI-Chatbot\.venv`
+- 로컬 모델: Meta Llama 3.2 3B Instruct Q4_K_M (GGUF)
+- 모델 파일: `D:\AI-Chatbot\models\Llama-3.2-3B-Instruct-Q4_K_M.gguf` (GitHub에 보관하지 않음)
+- 추론 라이브러리: `llama-cpp-python==0.3.16` (Visual Studio C++ Build Tools로 직접 컴파일)
 
-## 시작
-1. Windows에서 Python 3.11, Git, VS Code 설치
-2. `git clone https://github.com/Junhan-Ahn/chat-bot.git`
-3. `cd chat-bot`
-4. `py -3.11 -m venv .venv`
-5. `.\.venv\Scripts\python.exe app\hello.py`
-6. `docs/step02-local-llama.md`을 보고 모델 설치
-7. `docs/step03-local-api.md`을 보고 Python API 호출
+## 진행 상태 (2026-11-17)
 
-## 보안
-모델 가중치, 사내문서, .env, 데이터베이스, 개인정보를 GitHub에 커밋하지 마세요. Private 저장소도 예외가 아닙니다.
+| 단계 | 진행 상태 |
+|---|---|
+| Step 01 — Windows/Python/GitHub 환경 | 사용자 완료 보고, 문서화 완료 |
+| Step 02 — Llama 모델 실행 환경 | **C++ 빌드 및 llama-cpp-python 설치 성공**. 모델 응답 테스트는 아직 확인 전 |
+| Step 03 — 로컬 API | 예정 |
+| Step 04~12 — 문서 로딩, 청킹, 임베딩, FAISS, RAG, 웹 UI, 평가, GPU 배포, 강의자료 | 예정 |
 
-## 아키텍처
+## 설치 및 문제 해결 가이드
+
+1. [Step 01 — 개발환경·가상환경·GitHub](docs/step01-environment.md)
+2. [Step 02 — GGUF 모델·llama.cpp 충돌·Visual Studio C++ Build Tools 설치](docs/step02-local-llama.md)
+
+Step 02에서는 `llama-cli.exe --version` 실행 시 `0xC0000005` / `MSVCP140.dll` 충돌을 기록하고, Windows C++ Build Tools 설치 후 `llama-cpp-python==0.3.16`을 성공적으로 컴파일·설치한 과정을 정리했습니다.
+
+## 지금 실행할 검증 명령
+
+```powershell
+cd D:\AI-Chatbot
+.\.venv\Scripts\python.exe -c "from llama_cpp import Llama; print('LLAMA_CPP_OK')"
+.\.venv\Scripts\python.exe .\app\test_llama.py
 ```
-브라우저 → Streamlit → FastAPI / RAG → FAISS 검색
-                                 └─ localhost llama.cpp → 로컬 Llama GGUF
+
+`app/test_llama.py`는 로컬 GGUF를 CPU로 불러와 지역난방 관련 한국어 질문에 답변하는 최소 실행 예제입니다. GitHub에 코드가 있어도 로컬 PC에는 별도로 `git pull` 등으로 동기화해야 합니다.
+
+## 예정 아키텍처
+
+```text
+웹 UI → FastAPI / RAG → 로컬 벡터 검색(FAISS)
+                   └→ 로컬 GGUF Llama 추론(llama-cpp-python)
 ```
 
-추후 L4 GPU에서는 같은 API 인터페이스를 사용해 llama.cpp CUDA 또는 vLLM으로 교체할 수 있습니다. 추론 엔진 교체 시 모델 호환성과 응답 품질을 다시 검증합니다.
+향후 NVIDIA L4 GPU 환경으로 확장할 때 CPU 빌드에서 GPU 호환 추론 엔진으로 전환하고 성능 및 라이선스를 다시 검토합니다.
+
+## 데이터 및 라이선스 보안
+
+사내 문서, 자격증명, 개인정보, 모델 파일(`*.gguf`), 가상환경(`.venv`)과 로컬 빌드 도구는 Git에 커밋하지 않습니다. Private 저장소도 예외가 아닙니다. Llama 사용 시 Meta Llama Community License를 확인합니다.
