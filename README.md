@@ -16,13 +16,14 @@ Windows CPU PC에서 로컬 Llama 모델을 실행하고, 이후 사내 문서 �
 |---|---|
 | Step 01 — Windows/Python/GitHub 환경 | 사용자 완료 보고, 문서화 완료 |
 | Step 02 — Llama 모델 실행 환경 | **C++ 빌드 및 llama-cpp-python 설치 성공**. 모델 응답 테스트는 아직 확인 전 |
-| Step 03 — 로컬 API | 예정 |
+| Step 03 — 로컬 API | **FastAPI /chat 및 PowerShell 5.1 UTF-8 한국어 응답 테스트 성공**, 코드·문서 기록 완료 |
 | Step 04~12 — 문서 로딩, 청킹, 임베딩, FAISS, RAG, 웹 UI, 평가, GPU 배포, 강의자료 | 예정 |
 
 ## 설치 및 문제 해결 가이드
 
 1. [Step 01 — 개발환경·가상환경·GitHub](docs/step01-environment.md)
 2. [Step 02 — GGUF 모델·llama.cpp 충돌·Visual Studio C++ Build Tools 설치](docs/step02-local-llama.md)
+3. [Step 03 — FastAPI 로컬 API·PowerShell 5.1 UTF-8 해결](docs/step03-local-api.md)
 
 Step 02에서는 `llama-cli.exe --version` 실행 시 `0xC0000005` / `MSVCP140.dll` 충돌을 기록하고, Windows C++ Build Tools 설치 후 `llama-cpp-python==0.3.16`을 성공적으로 컴파일·설치한 과정을 정리했습니다.
 
@@ -48,3 +49,13 @@ cd D:\AI-Chatbot
 ## 데이터 및 라이선스 보안
 
 사내 문서, 자격증명, 개인정보, 모델 파일(`*.gguf`), 가상환경(`.venv`)과 로컬 빌드 도구는 Git에 커밋하지 않습니다. Private 저장소도 예외가 아닙니다. Llama 사용 시 Meta Llama Community License를 확인합니다.
+
+## Step 03 실행
+
+```powershell
+cd D:\AI-Chatbot
+.\.venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+API 테스트는 [Step 03 문서](docs/step03-local-api.md)를 참고하세요. 이 저장소의 Step 03 예제는 개선된 프롬프트를 사용하며, 개선 버전의 재실행 결과는 아직 확인되지 않았습니다.
