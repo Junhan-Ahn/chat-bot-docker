@@ -3,3 +3,4 @@
 llama-cpp-python==0.3.16
 fastapi
 uvicorn[standard]
+olefile>=0.47,<1\n
