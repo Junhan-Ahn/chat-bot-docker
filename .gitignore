@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data and model weights
+models/
+data/
+tools/
+*.gguf
+*.sqlite
+*.sqlite3
+*.db
+
+# Editor and OS
+.vscode/
+.DS_Store
+Thumbs.db
