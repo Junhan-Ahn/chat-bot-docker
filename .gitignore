@@ -1,24 +1,32 @@
-# Python
+
 .venv/
 __pycache__/
+*.pyc
+.env
+models/*
+!models/README.md
+data/*
+!data/README.md
+*.gguf
+*.sqlite3
+*.db
+.faiss/
+venv/
 *.py[cod]
 .pytest_cache/
-
-# Secrets
-.env
 .env.*
 !.env.example
-
-# Local data and model weights
 models/
 data/
 tools/
-*.gguf
 *.sqlite
-*.sqlite3
-*.db
-
-# Editor and OS
+*.faiss
+*.index
+*.log
+logs/
+tmp/
+temp/
 .vscode/
 .DS_Store
 Thumbs.db
+.git-backup/

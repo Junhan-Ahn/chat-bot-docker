@@ -1,96 +1,146 @@
-"""Extract text from legacy HWP 5 (OLE) files to local JSON. No network calls."""
+
+from pathlib import Path
 import json
 import re
 import struct
-import sys
 import zlib
-from pathlib import Path
+
 import olefile
 
-ROOT = Path(__file__).resolve().parent.parent
-INPUT_DIR = ROOT / "data" / "raw"
-OUTPUT_DIR = ROOT / "data" / "processed"
+INPUT_DIR = Path(r"D:\AI-Chatbot\data\documents")
+OUTPUT_DIR = Path(r"D:\AI-Chatbot\data\processed")
 
-def paragraph_text(data):
-    """Best-effort HWP UTF-16LE text extraction, skipping HWP control sequences."""
-    units = list(struct.unpack("<" + "H" * (len(data) // 2), data[:len(data) // 2 * 2]))
-    out = []
-    i = 0
-    while i < len(units):
-        code = units[i]
-        if code in (0, 10, 13):
-            out.append("\n" if code in (10, 13) else "")
-            i += 1
-        elif code == 9:
-            out.append("\t")
-            i += 1
-        elif code < 32:
-            # HWP extended control characters occupy 8 UTF-16 code units.
-            i += 8
-        else:
-            out.append(chr(code))
-            i += 1
-    return "".join(out)
+PARA_TEXT_TAG = 67
 
-def section_paragraphs(data):
-    pos = 0
+
+def extract_section(data):
     texts = []
-    while pos + 4 <= len(data):
-        header = struct.unpack_from("<I", data, pos)[0]
-        pos += 4
-        tag = header & 0x3FF
+    offset = 0
+
+    while offset + 4 <= len(data):
+        header = struct.unpack_from("<I", data, offset)[0]
+        offset += 4
+
+        tag_id = header & 0x3FF
         size = (header >> 20) & 0xFFF
+
         if size == 0xFFF:
-            if pos + 4 > len(data):
+            if offset + 4 > len(data):
                 break
-            size = struct.unpack_from("<I", data, pos)[0]
-            pos += 4
-        if pos + size > len(data):
+            size = struct.unpack_from("<I", data, offset)[0]
+            offset += 4
+
+        if offset + size > len(data):
             break
-        record = data[pos:pos + size]
-        pos += size
-        if tag == 67:  # HWPTAG_PARA_TEXT
-            text = paragraph_text(record).strip()
+
+        record = data[offset:offset + size]
+        offset += size
+
+        if tag_id != PARA_TEXT_TAG:
+            continue
+
+        # HWP 제어문자 및 확장 제어코드 처리
+        chars = []
+        pos = 0
+
+        while pos + 2 <= len(record):
+            code = struct.unpack_from("<H", record, pos)[0]
+
+            if code in (10, 13):
+                chars.append("\n")
+                pos += 2
+            elif code == 9:
+                chars.append("\t")
+                pos += 2
+            elif code < 32:
+                # 일부 HWP 제어코드는 16바이트 구조
+                if code in (2, 3, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23):
+                    pos += 16
+                else:
+                    pos += 2
+            else:
+                chars.append(chr(code))
+                pos += 2
+
+        text = "".join(chars).strip()
+        if text:
+            texts.append(text)
+
+    return "\n".join(texts)
+
+
+def extract_hwp(path):
+    texts = []
+
+    with olefile.OleFileIO(str(path)) as hwp:
+        header = hwp.openstream("FileHeader").read()
+
+        if header[:17] != b"HWP Document File":
+            raise ValueError("지원하지 않는 HWP 파일입니다.")
+
+        flags = struct.unpack_from("<I", header, 36)[0]
+        compressed = bool(flags & 1)
+        encrypted = bool(flags & 2)
+
+        if encrypted:
+            raise ValueError("암호화된 HWP는 지원하지 않습니다.")
+
+        sections = sorted(
+            [
+                stream for stream in hwp.listdir()
+                if len(stream) == 2
+                and stream[0] == "BodyText"
+                and re.fullmatch(r"Section\d+", stream[1])
+            ],
+            key=lambda x: int(x[1][7:])
+        )
+
+        for section in sections:
+            data = hwp.openstream(section).read()
+
+            if compressed:
+                data = zlib.decompress(data, -15)
+
+            text = extract_section(data)
             if text:
                 texts.append(text)
-    return texts
 
-def extract(path):
-    if not olefile.isOleFile(str(path)):
-        raise ValueError("HWP 5 OLE 문서가 아닙니다. HWPX 또는 다른 형식일 수 있습니다.")
-    with olefile.OleFileIO(str(path)) as ole:
-        if not ole.exists("FileHeader"):
-            raise ValueError("FileHeader가 없습니다.")
-        header = ole.openstream("FileHeader").read()
-        compressed = len(header) > 36 and bool(header[36] & 1)
-        sections = sorted(
-            (name for name in ole.listdir()
-             if len(name) == 2 and name[0] == "BodyText" and name[1].startswith("Section")),
-            key=lambda x: int(re.search(r"\d+$", x[1]).group()) if re.search(r"\d+$", x[1]) else 0,
-        )
-        paragraphs = []
-        for name in sections:
-            raw = ole.openstream(name).read()
-            if compressed:
-                raw = zlib.decompress(raw, -15)
-            paragraphs.extend(section_paragraphs(raw))
-    return {
-        "source": path.name,
-        "page": None,  # HWP5 text stream does not provide reliable page boundaries
-        "text": "\n".join(paragraphs),
-    }
+    return "\n\n".join(texts)
+
 
 def main():
-    paths = [Path(p) for p in sys.argv[1:]] if len(sys.argv) > 1 else sorted(INPUT_DIR.glob("*.hwp"))
-    if not paths:
-        raise SystemExit(f"HWP 파일이 없습니다. {INPUT_DIR}에 넣거나 파일 경로를 인수로 전달하세요.")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    for path in paths:
-        doc = extract(path)
-        target = OUTPUT_DIR / (path.name + ".json")
-        target.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"추출: {path.name} -> {target.name} / 글자 수: {len(doc['text'])}")
-        print("미리보기:", doc["text"][:200])
+
+    for path in sorted(INPUT_DIR.glob("*.hwp")):
+        print(f"\n처리 중: {path.name}")
+
+        try:
+            text = extract_hwp(path)
+
+            if not text.strip():
+                print("본문 텍스트를 추출하지 못했습니다.")
+                continue
+
+            result = [{
+                "source": path.name,
+                "page": None,
+                "text": text,
+            }]
+
+            output = OUTPUT_DIR / f"{path.name}.json"
+            output.write_text(
+                json.dumps(result, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+            print(f"추출 성공: {len(text):,}자")
+            print(f"저장 위치: {output}")
+            print("본문 미리보기:")
+            print(text[:500])
+
+        except Exception as e:
+            print(f"추출 실패: {e}")
+
 
 if __name__ == "__main__":
     main()

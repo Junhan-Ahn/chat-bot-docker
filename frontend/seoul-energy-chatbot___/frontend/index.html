@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>서울에너지공사 | AI 지식 도우미</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <div class="brand"><img src="assets/seoul-energy-logo.png" alt="Seoul Energy 로고"/><span>AI 지식 도우미</span></div>
+        <button class="new-chat" id="newChat"><span class="plus">＋</span> 새 대화</button>
+      </div>
+      <div class="side-label">최근 대화</div>
+      <nav class="history" id="history" aria-label="최근 대화"></nav>
+      <div class="side-footer"><span class="status-dot" id="statusDot"></span><span id="statusText">AI 서버 확인 중</span><small>사내 문서 기반 · 로컬 AI</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="메뉴 열기">☰</button><span class="top-title">서울에너지공사 <b>AI Chatbot</b></span><span class="version">POC</span></div>
+        <div class="top-right"><span class="privacy">🔒 로컬 환경</span><button class="icon-btn" id="clearChat" title="현재 대화 삭제" aria-label="현재 대화 삭제">⌫</button></div>
+      </header>
+      <section class="chat-scroll" id="chatScroll" aria-label="대화 내용">
+        <div class="welcome" id="welcome">
+          <div class="welcome-logo"><img src="assets/seoul-energy-logo.png" alt="Seoul Energy" /></div>
+          <h1>무엇을 도와드릴까요?</h1>
+          <p>서울에너지공사 사내 규정과 업무 관련 내용을<br class="desktop-break"/> AI에게 편리하게 질문해 보세요.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-question="인사규정에서 휴직에 관한 내용을 알려줘"><span>📋</span><strong>인사규정</strong><small>휴직 관련 규정 알려줘</small></button>
+            <button class="suggestion" data-question="직원의 승진에 관한 규정을 알려줘"><span>📈</span><strong>인사·승진</strong><small>승진 기준 확인하기</small></button>
+            <button class="suggestion" data-question="제46조의 주요 내용을 설명해줘"><span>📚</span><strong>조항 검색</strong><small>제46조 내용 알아보기</small></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+      </section>
+      <div class="composer-wrap">
+        <form class="composer" id="chatForm">
+          <textarea id="question" rows="1" maxlength="2000" placeholder="사내 규정이나 업무에 관해 질문하세요" aria-label="질문 입력"></textarea>
+          <div class="composer-bottom"><span class="hint">Enter 전송 · Shift+Enter 줄바꿈</span><button class="send" type="submit" id="sendBtn" aria-label="질문 보내기">↑</button></div>
+        </form>
+        <div class="disclaimer">AI 답변은 부정확할 수 있습니다. 중요한 규정은 반드시 원문을 확인하세요.</div>
+      </div>
+    </main>
+  </div>
+  <div class="overlay" id="overlay"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
