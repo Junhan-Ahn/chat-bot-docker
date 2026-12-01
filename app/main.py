@@ -12,7 +12,8 @@ from llama_cpp import Llama
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
 
-from search_documents import CHUNKS_FILE, search
+from app.hybrid_search import hybrid_search
+from search_documents import CHUNKS_FILE
 
 MODEL_PATH = (
     PROJECT_DIR
@@ -88,7 +89,7 @@ def chat(request: ChatRequest):
         )
 
     # 1. 사내 문서 검색
-    results = search(request.question, top_k=3)
+    results = hybrid_search(request.question, top_k=3)
 
     if not results:
         return ChatResponse(
@@ -116,13 +117,22 @@ def chat(request: ChatRequest):
             f"내용:\n{item['text'][:1500]}"
         )
 
+    if len(results) == 1:
+        return ChatResponse(
+            answer=f"관련 조항 [자료 1]\n\n{results[0][1]['text']}",
+            sources=sources,
+        )
+
     context = "\n\n".join(context_parts)
 
     # 3. 문서 근거 중심으로 답변 생성
     system_prompt = (
         "당신은 서울에너지공사 사내 문서 검색 도우미입니다. "
         "반드시 제공된 문서 내용만 근거로 답변하세요. "
-        "문서에 없는 내용은 추측하지 마세요. "
+        "질문이나 문서 근거만으로 알 수 없는 사실은 단정하지 마세요. "
+        "적용 대상을 알 수 없으면 일반 기준부터 안내하고, 예외와 특별 조건은 해당 조건을 명시해 따로 설명하세요. "
+        "일반 기준에 자격 요건이나 증빙 예외가 있으면 함께 안내하세요. "
+        "조항이나 항 번호를 언급할 때는 원문의 표기를 확인하세요. "
         "답변에는 근거 자료 번호를 [자료 1] 형태로 표시하세요. "
         "한국어로 명확하고 간결하게 답변하세요."
     )
