@@ -1,0 +1,104 @@
+import json
+import re
+import sys
+from pathlib import Path
+
+from .search_documents import CHUNKS_FILE
+
+# Ordered document titles and article headings for standalone topic queries.
+TOPIC_RULES = {
+    "인사제도": (
+        ("인사규정", "목적"),
+        ("인사규정 시행내규", "채용계획의 수립"),
+        ("인사규정 시행내규", "직원의 승진"),
+        ("인사규정", "근무성적평정"),
+    ),
+    "근태": (
+        ("취업규칙", "출근 및 퇴근"),
+        ("취업규칙", "지각 및 조퇴"),
+        ("지각·조퇴 및 헌혈 공가 관리 기준", "지각·조퇴 관리"),
+    ),
+    "휴가": (
+        ("취업규칙", "연차유급휴가"),
+        ("취업규칙", "특별유급휴가"),
+        ("취업규칙", "병가"),
+    ),
+    "휴직": (
+        ("인사규정", "휴직 및 휴직기간"),
+        ("인사규정", "휴직의 효력"),
+        ("취업규칙", "육아휴직"),
+    ),
+    "교육": (
+        ("인사규정", "교육훈련"),
+        ("취업규칙", "교육훈련"),
+    ),
+    "복리후생": (
+        ("복리후생규정", "적용대상"),
+        ("복리후생규정", "후생비 지급"),
+        ("복리후생비 지급기준", "적용범위"),
+    ),
+    "회사사규": (
+        ("사규 외 내부규칙 제·개정 기준", "적용범위"),
+        ("취업규칙", "목적"),
+        ("인사규정", "목적"),
+    ),
+}
+
+REVISION = re.compile(r"\s*\((?:개정|제정)\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})\.?\s*\)$")
+COPY_SUFFIX = re.compile(r"\s*\(\d+\)$")
+HEADING = re.compile(r"^\s*제\s*\d+\s*조(?:\s*의\s*\d+)?\s*[(（]([^）)\r\n]+)[）)]")
+
+
+def article_title(item):
+    heading = HEADING.match(item["text"])
+    return heading.group(1) if heading else ""
+
+
+def normalize_label(value):
+    return re.sub(r"\s+", "", value).replace("․", "·")
+
+
+def source_details(source):
+    name = COPY_SUFFIX.sub("", Path(source).stem)
+    name = re.sub(r"^서울에너지공사\s+", "", name)
+    revision = REVISION.search(name)
+    if revision:
+        return normalize_label(name[:revision.start()]), tuple(map(int, revision.groups()))
+    return normalize_label(name), (0, 0, 0)
+
+
+def topic_search(query, top_k=3):
+    rules = TOPIC_RULES.get(normalize_label(query).strip("?!.,？！。"))
+    if not rules or top_k < 1:
+        return []
+
+    ordered_keys = [(normalize_label(source), normalize_label(title)) for source, title in rules]
+    wanted = set(ordered_keys)
+    matches = {}
+    chunks = json.loads(CHUNKS_FILE.read_text(encoding="utf-8"))
+
+    for item in chunks:
+        title = article_title(item)
+        if not title:
+            continue
+        source, date = source_details(item["source"])
+        key = (source, normalize_label(title))
+        if key in wanted and (key not in matches or date > matches[key][0]):
+            matches[key] = (date, item)
+
+    return [matches[key][1] for key in ordered_keys if key in matches][:top_k]
+
+
+def main():
+    topics = sys.argv[1:] or TOPIC_RULES
+    for topic in topics:
+        print(f"\n=== {topic} ===")
+        results = topic_search(topic)
+        if not results:
+            print("결과 없음")
+        for rank, item in enumerate(results, 1):
+            print(f"{rank}. {item['source']} | {item['article']} {article_title(item)}")
+
+
+if __name__ == "__main__":
+    main()
