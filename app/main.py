@@ -2,16 +2,17 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
+import json
 import sys
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from llama_cpp import Llama
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
 
-from search_documents import search
+from search_documents import CHUNKS_FILE, search
 
 MODEL_PATH = (
     PROJECT_DIR
@@ -59,6 +60,23 @@ class ChatResponse(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": llm is not None}
+
+
+@app.get("/document")
+def document(source: str = Query(min_length=1, max_length=255)):
+    try:
+        chunks = json.loads(CHUNKS_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="검색 문서가 준비되지 않았습니다.") from None
+
+    sections = [
+        {"article": item["article"], "text": item["text"]}
+        for item in chunks
+        if item["source"] == source
+    ]
+    if not sections:
+        raise HTTPException(status_code=404, detail="현재 검색 데이터에 해당 문서가 없습니다.")
+    return {"document": source, "sections": sections}
 
 
 @app.post("/chat", response_model=ChatResponse)

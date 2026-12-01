@@ -39,6 +39,9 @@ def tokenize(text):
     keywords = []
 
     for word in words:
+        if word in {"휴가", "휴가제도"}:
+            keywords.append("휴가")
+            continue
         # 한국어 조사 제거
         word = re.sub(
             r"(에서|에게|으로|에는|부터|까지|에|의|을|를|은|는|이|가)$",
@@ -101,6 +104,22 @@ def search(query, top_k=3):
             results.append((score, chunk))
 
     # 검색 점수 높은 순으로 정렬
+    if re.sub(r"\s+", "", query) in {"휴가", "휴가제도"}:
+        # General leave questions should use the latest dated employment rules.
+        employment_rules = []
+        for score, item in results:
+            match = re.fullmatch(
+                r"(?:서울에너지공사\s+)?취업규칙\s*\(개정\s+(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.\s*\)\.hwp",
+                item["source"],
+                re.IGNORECASE,
+            )
+            if match:
+                employment_rules.append((tuple(map(int, match.groups())), score, item))
+
+        if employment_rules:
+            latest = max(date for date, _, _ in employment_rules)
+            results = [(score, item) for date, score, item in employment_rules if date == latest]
+
     results.sort(
         key=lambda item: item[0],
         reverse=True

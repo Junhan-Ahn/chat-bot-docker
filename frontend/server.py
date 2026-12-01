@@ -1,6 +1,7 @@
 """Local-only static frontend and same-origin proxy to FastAPI :8000."""
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 import json
@@ -16,7 +17,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/api/health':
             return self.proxy('GET', '/health')
-        if self.path.startswith('/api/'):
+        request = urlsplit(self.path)
+        if request.path == '/api/document':
+            return self.proxy('GET', '/document?' + request.query)
+        if request.path.startswith('/api/'):
             return self.error_json(404, 'Unknown API endpoint')
         return super().do_GET()
 

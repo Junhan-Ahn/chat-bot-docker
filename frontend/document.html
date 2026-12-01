@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>문서 보기 · Seoul Energy AI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="document-view">
+    <header>
+      <h1 id="document-title">문서 보기</h1>
+      <p>검색에 등록된 문서에서 추출한 본문입니다.</p>
+    </header>
+    <p id="document-status" role="status">문서를 불러오는 중입니다.</p>
+    <div id="document-sections"></div>
+  </main>
+  <script>
+    async function showDocument() {
+      const params = new URLSearchParams(location.search);
+      const source = params.get('source');
+      const citedArticle = params.get('article');
+      const status = document.getElementById('document-status');
+
+      if (!source) {
+        status.textContent = '문서명이 지정되지 않았습니다.';
+        return;
+      }
+
+      try {
+        const query = new URLSearchParams({ source });
+        const response = await fetch('/api/document?' + query);
+        if (response.status === 404) {
+          status.textContent = '현재 검색 데이터에서 이 문서를 찾을 수 없습니다.';
+          return;
+        }
+        if (!response.ok) throw new Error('Document request failed');
+        const data = await response.json();
+        document.getElementById('document-title').textContent = data.document;
+        document.title = data.document + ' · Seoul Energy AI';
+
+        const content = document.getElementById('document-sections');
+        let citedSection;
+        for (const item of data.sections) {
+          const section = document.createElement('section');
+          section.className = 'document-section';
+          const paragraph = document.createElement('p');
+          paragraph.textContent = item.text;
+          section.append(paragraph);
+          content.append(section);
+
+          if (!citedSection && citedArticle && item.article === citedArticle) {
+            section.classList.add('selected');
+            citedSection = section;
+          }
+        }
+        status.hidden = !citedArticle || Boolean(citedSection);
+        if (citedSection) citedSection.scrollIntoView({ block: 'start' });
+        else if (citedArticle) status.textContent = '출처에 표시된 조항을 찾지 못해 문서 처음을 표시합니다.';
+      } catch {
+        status.textContent = '문서를 불러오지 못했습니다. 챗봇 서버 연결 상태를 확인해 주세요.';
+      }
+    }
+    showDocument();
+  </script>
+</body>
+</html>
