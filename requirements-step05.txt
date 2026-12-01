@@ -1,1 +1,4 @@
-# Install on top of existing Step 04 environment\nsentence-transformers>=3,<6\nfaiss-cpu>=1.9,<2\nnumpy>=1.26,<3\n
+# Install on top of existing Step 04 environment
+sentence-transformers>=3,<6
+faiss-cpu>=1.9,<2
+numpy>=1.26,<3
