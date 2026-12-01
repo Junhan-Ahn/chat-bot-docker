@@ -13,6 +13,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
 
 from app.hybrid_search import hybrid_search
+from app.topic_search import article_title, topic_search
 from search_documents import CHUNKS_FILE
 
 MODEL_PATH = (
@@ -82,6 +83,21 @@ def document(source: str = Query(min_length=1, max_length=255)):
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
+    topic_results = topic_search(request.question, top_k=4)
+    if topic_results:
+        lines = []
+        sources = []
+        for index, item in enumerate(topic_results, start=1):
+            lines.append(f"[자료 {index}] {item['article']} {article_title(item)}")
+            sources.append({
+                "id": index,
+                "document": item["source"],
+                "article": item["article"],
+                "page": item["page"],
+            })
+        answer = "\n".join(["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다.", "", *lines])
+        return ChatResponse(answer=answer, sources=sources)
+
     if llm is None:
         raise HTTPException(
             status_code=503,
