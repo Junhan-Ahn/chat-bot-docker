@@ -10,6 +10,12 @@ SEMANTIC_WEIGHT = 2
 SEMANTIC_BOOST_LIMIT = 3
 MIN_SEMANTIC_SIMILARITY = 0.45
 
+SHORT_QUERIES = {
+    "휴가": "휴가제도",
+    "몸이아파": "몸이 아파서 회사나오기 힘들어",
+    "몸이아파요": "몸이 아파서 회사나오기 힘들어",
+}
+
 ARTICLE_QUERY = re.compile(r"제\s*\d+\s*조")
 REVISION_SUFFIX = re.compile(r"\s*\((?:개정|제정)[^()]*\)\s*$")
 COPY_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
@@ -31,6 +37,8 @@ def hybrid_search(query, top_k=5):
     if not query.strip() or top_k < 1:
         return []
 
+    shortcut = re.sub(r"\s+", "", query).strip("?!.,？！。")
+    query = SHORT_QUERIES.get(shortcut, query)
     candidate_count = max(20, top_k * 4)
     semantic = [
         (score, item)
