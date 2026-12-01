@@ -78,6 +78,8 @@ print(f"Top-level files: {len(files)} / HWP candidates: {len(targets)}")
 for number, path in enumerate(targets, 1):
     try:
         text = extract_hwp(path)
+        # Combine UTF-16 surrogate pairs and replace any unpaired units.
+        text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", errors="replace")
         if not text.strip():
             raise ValueError("No body text extracted")
         record = [{"source": path.name, "page": None, "text": text}]
@@ -250,5 +252,28 @@ CHATBOT_BACKEND는 프런트엔드가 요청을 전달할 백엔드 주소다. �
 | API가 시작되지 않음 | 서버 콘솔에서 GGUF 경로, 모델 로딩, 포트 오류를 확인한다. |
 
 원본을 추가·교체·제외하면 같은 배치를 다시 실행한다. 이전 실행 폴더의 JSON은 이번 청크에 합쳐지지 않는다. 입력 누락을 점검하고, 여러 분야의 검색 결과와 브라우저 답변의 출처를 원문과 대조하면 Step04 검증이 끝난다.
+
+## 9. 실제 작업 기록 — 2026-12-01
+
+### 서버 연결과 실행
+
+| 확인한 현상 | 조치와 결과 |
+|---|---|
+| 챗봇 화면에서 WinError 10061 | 당시 프런트엔드는 열렸지만, 연결 대상인 127.0.0.1:8000에서 백엔드 연결을 받지 않았다. 프런트엔드와 같은 PC에서 FastAPI를 실행하고 CHATBOT_BACKEND 주소를 맞췄다. |
+| 백엔드 시작 시 Errno 10048 | Llama 로드는 완료됐으나 8000번 포트가 사용 중이었다. 테스트용으로 띄웠던 프로세스를 종료한 후 다시 실행했고, Uvicorn이 127.0.0.1:8000에서 시작했다. 충돌 당시 포트 소유 프로세스는 특정하지 못했다. |
+| 8000번 포트의 GET /, /favicon.ico에서 404 | 8000번은 FastAPI용이다. /health가 status=ok, model_loaded=true를 반환하는 것을 확인했다. 챗봇 화면은 실제 프런트엔드 수신 주소의 8080번 포트에서 연다. |
+| 화면에서 «등록된 사내 문서에서 관련 내용을 찾지 못했습니다.» 반환 | 프런트엔드의 질문이 백엔드까지 전달됐고 검색 결과가 빈 상태였다. 아래에서 데이터와 검색어 처리 원인을 확인했다. |
+
+### 데이터 일괄 반영과 휴가 검색
+
+- 반영 전에는 인사규정 한 건의 청크 75개만 검색하고 있었다. data/raw에 원본을 복사하는 것만으로는 검색용 chunks.json이 갱신되지 않는다.
+- data/raw의 파일은 131개였다. HWP 119개, HWPX 5개, PDF 4개, XLSX 3개였다. Step04의 HWP 5 배치에는 HWP 119개를 사용했다.
+- 첫 배치에서는 HWP 104개가 성공했고 15개는 추출한 문자열의 UTF-16 서로게이트 때문에 UTF-8 JSON 저장에 실패했다. 위 3절의 변환을 적용해 유효한 쌍은 문자로 합치고 짝이 없는 단위는 대체 문자로 바꿨다. 재실행에서 HWP 119개 모두 추출했고, 119개 출처의 청크 3,655개를 로컬 data/processed/chunks.json에 반영했다. 이는 처리 및 반영 수이며, 문서 전체의 추출 품질은 원문 대조로 확인한다.
+- 기존 키워드 검색은 붙여 쓴 «휴가제도»를 통째로 찾았다. «휴가»만 입력했을 때는 조사 제거가 마지막 «가»를 잘라 검색어가 사라졌다. D:\AI-Chatbot의 app/search_documents.py에서 «휴가제도»를 «휴가»로 검색하고, «휴가» 원형을 보존하도록 수정했다.
+- 일반 휴가 질문은 휴가가 검색된 취업규칙 중 파일명에 표시된 개정일이 가장 최근인 문서를 우선 사용하도록 했다. 로컬 검색 함수로 «휴가제도», «휴가 제도», «휴가»를 각각 시험했고, 모두 취업규칙(개정 2026. 4. 1.)의 제24조·제41조·제25조가 반환됐다. 이 결과는 이번 입력 목록을 기준으로 한 것이다.
+
+### 이어서 확인할 항목
+
+백엔드를 재시작한 다음 프런트엔드에서 «휴가제도»를 다시 질문한다. 화면에 표시되는 출처와 생성 답변을 원문 조항에 대조한다. 작업 기록 작성 시점에는 검색 함수의 반환까지만 확인했다. 휴가 검색 코드와 생성 데이터는 로컬에 반영했고, 이번 GitHub 변경은 이 작업 기록과 배치 문서에 한정된다.
 
 다음 [Step05 한국어 임베딩 및 FAISS 의미 검색](step05-semantic-search.md)은 이번에 만든 data/processed/chunks.json을 재사용한다.
