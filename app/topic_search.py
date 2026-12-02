@@ -23,6 +23,18 @@ TOPIC_RULES = {
         ("취업규칙", "특별유급휴가"),
         ("취업규칙", "병가"),
     ),
+    "공가": (
+        ("취업규칙", "공가"),
+        ("지각·조퇴 및 헌혈 공가 관리 기준", "헌혈 공가"),
+    ),
+    "병가": (("취업규칙", "병가"),),
+    "포상휴가": (("취업규칙", "포상휴가"),),
+    "청원휴가": (("취업규칙", "청원휴가"),),
+    "자녀돌봄휴가": (("취업규칙", "자녀돌봄휴가"),),
+    "육아시간": (
+        ("취업규칙", "육아 시간"),
+        ("육아시간 운영에 관한 업무처리기준", None),
+    ),
     "휴직": (
         ("인사규정", "휴직 및 휴직기간"),
         ("인사규정", "휴직의 효력"),
@@ -67,22 +79,47 @@ def source_details(source):
     return normalize_label(name), (0, 0, 0)
 
 
+def topic_name(query):
+    label = normalize_label(query).strip("?!.,？！。")
+    return "휴직" if label == "휴직종류" else label
+
+
+def leave_types(item):
+    """Return the numbered grounds from the cited leave article."""
+    if normalize_label(article_title(item)) != "휴직및휴직기간":
+        return []
+    body = HEADING.sub("", item["text"], count=1)
+    groups = re.split(r"(?m)^\s*([①②③④⑤])", body)
+    lines = []
+    for number, body in zip(groups[1::2], groups[2::2]):
+        grounds = re.findall(r"(?m)^\s*(\d+)\.\s*([^\r\n]+)", body)
+        if not grounds:
+            continue
+        heading = {"①": "휴직을 명하는 사유", "②": "휴직을 신청하는 사유"}.get(number)
+        if heading:
+            lines.append(f"{number} {heading}")
+            for index, text in grounds:
+                reason = re.split(r"\s*:\s*", text, maxsplit=1)[0]
+                lines.append(f"  {index}. {reason.rstrip()}")
+    return lines
+
+
 def topic_search(query, top_k=3):
-    rules = TOPIC_RULES.get(normalize_label(query).strip("?!.,？！。"))
+    rules = TOPIC_RULES.get(topic_name(query))
     if not rules or top_k < 1:
         return []
 
-    ordered_keys = [(normalize_label(source), normalize_label(title)) for source, title in rules]
+    ordered_keys = [(normalize_label(source), normalize_label(title) if title is not None else None) for source, title in rules]
     wanted = set(ordered_keys)
     matches = {}
     chunks = json.loads(CHUNKS_FILE.read_text(encoding="utf-8"))
 
     for item in chunks:
         title = article_title(item)
-        if not title:
+        if not title and item.get("article"):
             continue
         source, date = source_details(item["source"])
-        key = (source, normalize_label(title))
+        key = (source, normalize_label(title) if title else None)
         if key in wanted and (key not in matches or date > matches[key][0]):
             matches[key] = (date, item)
 
@@ -97,7 +134,10 @@ def main():
         if not results:
             print("결과 없음")
         for rank, item in enumerate(results, 1):
-            print(f"{rank}. {item['source']} | {item['article']} {article_title(item)}")
+            section = " ".join(filter(None, (item.get("article"), article_title(item)))) or "문서 전체"
+            print(f"{rank}. {item['source']} | {section}")
+        if results and topic_name(topic) == "휴직":
+            print("\n".join(leave_types(results[0])))
 
 
 if __name__ == "__main__":
