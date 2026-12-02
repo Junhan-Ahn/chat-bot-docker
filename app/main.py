@@ -13,7 +13,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
 
 from app.hybrid_search import hybrid_search
-from app.topic_search import article_title, leave_types, topic_name, topic_search
+from app.topic_search import TOPIC_RULES, article_title, leave_types, topic_name, topic_search
 from search_documents import CHUNKS_FILE
 
 MODEL_PATH = (
@@ -83,7 +83,9 @@ def document(source: str = Query(min_length=1, max_length=255)):
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
-    topic_results = topic_search(request.question, top_k=4)
+    topic = topic_name(request.question)
+    top_k = len(TOPIC_RULES[topic]) if topic == "복리후생종류" else 4
+    topic_results = topic_search(request.question, top_k=top_k)
     if topic_results:
         lines = []
         sources = []
@@ -96,8 +98,9 @@ def chat(request: ChatRequest):
                 "article": item["article"],
                 "page": item["page"],
             })
-        topic = topic_name(request.question)
         intro = ["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다."]
+        if topic == "복리후생종류":
+            intro = ["복리후생규정과 복리후생비 지급기준에서 확인한 항목입니다."]
         if topic in {"공가", "병가", "포상휴가", "청원휴가", "자녀돌봄휴가"} and topic_name(article_title(topic_results[0])) == topic:
             intro = ["[자료 1]", "", topic_results[0]["text"]]
         if topic == "휴직":
