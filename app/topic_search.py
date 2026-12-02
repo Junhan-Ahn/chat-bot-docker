@@ -5,6 +5,8 @@ from pathlib import Path
 
 from .search_documents import CHUNKS_FILE
 
+INTERNAL_POLICY_QUESTION = "휴가 휴직 교육 출장 4가지에 대해서 알려줘"
+
 # Ordered document titles and article headings for standalone topic queries.
 TOPIC_RULES = {
     "인사제도": (
@@ -66,6 +68,17 @@ TOPIC_RULES = {
         ("복리후생비 지급기준", "직책수행비"),
         ("복리후생비 지급기준", "하계휴가비"),
     ),
+    "사내제도": (
+        ("취업규칙", "연차유급휴가"),
+        ("취업규칙", "특별유급휴가"),
+        ("인사규정", "휴직 및 휴직기간"),
+        ("인사규정", "휴직의 효력"),
+        ("인사규정", "교육훈련"),
+        ("취업규칙", "교육훈련"),
+        ("취업규칙", "출장"),
+        ("여비규정", "국내여비 지급기준"),
+        ("공무국외출장규정", "공무국외출장 허가"),
+    ),
     "회사사규": (
         ("사규 외 내부규칙 제·개정 기준", "적용범위"),
         ("취업규칙", "목적"),
@@ -98,6 +111,8 @@ def source_details(source):
 
 def topic_name(query):
     label = normalize_label(query).strip("?!.,？！。")
+    if label == normalize_label(INTERNAL_POLICY_QUESTION):
+        return "사내제도"
     return "휴직" if label == "휴직종류" else label
 
 
