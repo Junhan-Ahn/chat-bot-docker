@@ -98,7 +98,7 @@ def chat(request: ChatRequest):
             })
         topic = topic_name(request.question)
         intro = ["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다."]
-        if topic == "공가" and article_title(topic_results[0]) == "공가":
+        if topic in {"공가", "병가", "포상휴가", "청원휴가", "자녀돌봄휴가"} and topic_name(article_title(topic_results[0])) == topic:
             intro = ["[자료 1]", "", topic_results[0]["text"]]
         if topic == "휴직":
             grounds = leave_types(topic_results[0])
