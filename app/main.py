@@ -84,7 +84,7 @@ def document(source: str = Query(min_length=1, max_length=255)):
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     topic = topic_name(request.question)
-    top_k = len(TOPIC_RULES[topic]) if topic == "복리후생종류" else 4
+    top_k = len(TOPIC_RULES[topic]) if topic in {"복리후생종류", "사내제도"} else 4
     topic_results = topic_search(request.question, top_k=top_k)
     if topic_results:
         lines = []
@@ -99,6 +99,8 @@ def chat(request: ChatRequest):
                 "page": item["page"],
             })
         intro = ["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다."]
+        if topic == "사내제도":
+            intro = ["휴가·휴직·교육·출장에 관한 사내 규정입니다. 아래 출처에서 각 조항의 세부 기준을 확인할 수 있습니다."]
         if topic == "복리후생종류":
             intro = ["복리후생규정과 복리후생비 지급기준에서 확인한 항목입니다."]
         if topic in {"공가", "병가", "포상휴가", "청원휴가", "자녀돌봄휴가"} and topic_name(article_title(topic_results[0])) == topic:
