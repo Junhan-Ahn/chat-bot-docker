@@ -37,13 +37,20 @@ function renderMessages(){const c=current();$('welcome').hidden=!!(c&&c.messages
 function render(){renderHistory();renderMessages();}
 function autosize(){const t=$('question');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,180)+'px';}
 async function health(){try{const r=await fetch('/api/health');if(!r.ok)throw Error();const d=await r.json();const ok=d.model_loaded===true;$('statusDot').classList.toggle('ok',ok);$('statusText').textContent=ok?'AI 서버 연결됨':'모델 로딩 중';}catch{$('statusDot').classList.remove('ok');$('statusText').textContent='AI 서버 연결 안 됨';}}
-async function send(question){question=question.trim();if(!question||busy)return;const c=ensureChat();if(!c.messages.length)c.title=question.length>25?question.slice(0,25)+'…':question;c.messages.push({role:'user',text:question});busy=true;$('sendBtn').disabled=true;$('question').value='';autosize();save();render();const placeholder={role:'assistant',text:'답변을 생성하고 있습니다…',sources:[]};c.messages.push(placeholder);renderMessages();try{const resp=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({question})});const data=await resp.json();if(!resp.ok)throw Error(data.detail||'서버 오류 '+resp.status);placeholder.text=data.answer||'답변이 없습니다.';placeholder.sources=Array.isArray(data.sources)?data.sources:[];}catch(e){placeholder.text='AI 서버에 연결할 수 없습니다. 8000 포트의 FastAPI 실행 여부를 확인하세요.\n\n'+e.message;}finally{busy=false;$('sendBtn').disabled=false;save();render();$('question').focus();}}
+async function send(question, localAnswer){question=question.trim();if(!question||busy)return;const c=ensureChat();if(!c.messages.length)c.title=question.length>25?question.slice(0,25)+'…':question;c.messages.push({role:'user',text:question});
+  if (localAnswer) {
+    c.messages.push({role:'assistant',text:localAnswer,sources:[]});
+    save();
+    render();
+    return;
+  }
+  busy=true;$('sendBtn').disabled=true;$('question').value='';autosize();save();render();const placeholder={role:'assistant',text:'답변을 생성하고 있습니다…',sources:[]};c.messages.push(placeholder);renderMessages();try{const resp=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({question})});const data=await resp.json();if(!resp.ok)throw Error(data.detail||'서버 오류 '+resp.status);placeholder.text=data.answer||'답변이 없습니다.';placeholder.sources=Array.isArray(data.sources)?data.sources:[];}catch(e){placeholder.text='AI 서버에 연결할 수 없습니다. 8000 포트의 FastAPI 실행 여부를 확인하세요.\n\n'+e.message;}finally{busy=false;$('sendBtn').disabled=false;save();render();$('question').focus();}}
 $('newChat').addEventListener('click',newChat);
 $('clearChat').addEventListener('click',()=>{if(busy)return;const c=current();if(!c)return;if(!confirm('현재 대화를 삭제할까요?'))return;chats=chats.filter(x=>x.id!==c.id);activeId=null;save();render();});
 $('chatForm').addEventListener('submit',e=>{e.preventDefault();send($('question').value);});
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send(e.currentTarget.value);}});
 $('question').addEventListener('input',autosize);
-document.querySelectorAll('.suggestion').forEach(b=>b.addEventListener('click',()=>send(b.dataset.question)));
+document.querySelectorAll('.suggestion').forEach(b=>b.addEventListener('click',()=>send(b.dataset.question,b.dataset.localAnswer)));
 $('menuBtn').addEventListener('click',()=>{$('sidebar').classList.add('open');$('overlay').classList.add('show');});
 $('overlay').addEventListener('click',closeMenu);
 load();health();
