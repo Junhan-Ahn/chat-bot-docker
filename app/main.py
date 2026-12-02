@@ -13,7 +13,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
 
 from app.hybrid_search import hybrid_search
-from app.topic_search import article_title, topic_search
+from app.topic_search import article_title, leave_types, topic_name, topic_search
 from search_documents import CHUNKS_FILE
 
 MODEL_PATH = (
@@ -88,14 +88,20 @@ def chat(request: ChatRequest):
         lines = []
         sources = []
         for index, item in enumerate(topic_results, start=1):
-            lines.append(f"[자료 {index}] {item['article']} {article_title(item)}")
+            section = " ".join(filter(None, (item.get("article"), article_title(item)))) or "문서 전체"
+            lines.append(f"[자료 {index}] {section}")
             sources.append({
                 "id": index,
                 "document": item["source"],
                 "article": item["article"],
                 "page": item["page"],
             })
-        answer = "\n".join(["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다.", "", *lines])
+        intro = ["관련 규정과 조항입니다. 아래 출처에서 본문을 확인할 수 있습니다."]
+        if topic_name(request.question) == "휴직":
+            grounds = leave_types(topic_results[0])
+            if grounds:
+                intro = ["휴직 종류와 신청 사유 [자료 1]", "", *grounds]
+        answer = "\n".join([*intro, "", *lines])
         return ChatResponse(answer=answer, sources=sources)
 
     if llm is None:
