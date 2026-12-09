@@ -9,13 +9,28 @@ NVIDIA L4 서버용 배포는 `compose.yaml`과 `compose.gpu.yaml`을 함께 사
 
 ## 1. Windows PowerShell에서 Docker 엔진 확인
 
+Docker와 WSL 2가 없는 Windows PC에서 최초 설치할 때는 관리자 PowerShell을 사용합니다. 설치 후 Docker Desktop을 시작합니다.
+
+```powershell
+winget.exe install --id Microsoft.WSL --exact --source winget --accept-source-agreements --disable-interactivity
+winget.exe install --id Docker.DockerDesktop --exact --source winget --accept-source-agreements --disable-interactivity
+wsl.exe --status
+docker desktop start --detach
+```
+
+설치 직후에도 기존 PowerShell에서 Docker나 자격 증명 도구를 찾지 못하면 새 PowerShell을 열거나 현재 창에 경로를 추가합니다.
+
+```powershell
+$env:Path = "C:\Program Files\Docker\Docker\resources\bin;$env:Path"
+```
+
 ```powershell
 Set-Location 'D:\chat-bot-docker'
 docker compose version
 docker info --format '{{.OSType}}'
 ```
 
-`docker info`에서 `linux`가 나오면 진행합니다. Windows에서 이미지를 빌드할 때는 CUDA GPU 연결이 필요하지 않습니다. GPU는 Ubuntu 서버에서 백엔드 컨테이너를 실행할 때 연결합니다.
+`docker info`에서 `linux`가 나오면 진행합니다. 이미지 빌드는 Windows의 Linux 엔진에서 완료하고, GPU는 Ubuntu에서 백엔드 컨테이너를 실행할 때 연결합니다.
 
 ## 2. Windows PowerShell에서 이미지 빌드
 
@@ -43,9 +58,72 @@ docker image save --output $archive chat-bot-backend:gpu1 chat-bot-frontend:linu
 if ($LASTEXITCODE -ne 0) { throw '이미지 저장 실패' }
 
 $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  chat-bot-gpu1-linux-amd64.tar" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
+[IO.File]::WriteAllText("$archive.sha256", "$hash  chat-bot-gpu1-linux-amd64.tar`n", [Text.Encoding]::ASCII)
 Copy-Item -LiteralPath '.\compose.yaml','.\compose.gpu.yaml' -Destination $deployDir
 Get-ChildItem -LiteralPath $deployDir | Select-Object Name, Length
 ```
 
 이미지 파일과 Compose 설정을 [Step 03](Docker-Step03.md)에서 서버로 전송합니다. GPU 변경 파일과 서버 확인 기준은 [GPU 1번 배포 기록](Docker-GPU1.md)에 있습니다.
+
+## HTTPS 인증서 오류가 있는 Windows 빌드 환경
+
+패키지 서버의 인증서 체인을 Windows에서 검증한 후, 이미 신뢰하는 공개 루트만 BuildKit 시크릿으로 넘깁니다. 임시 번들은 빌드 중 pip에서 사용합니다.
+
+```powershell
+Set-Location 'D:\chat-bot-docker'
+$trustedRoots = @{}
+Get-ChildItem Cert:\LocalMachine\Root, Cert:\CurrentUser\Root | ForEach-Object {
+    $trustedRoots[$_.Thumbprint] = $_
+}
+
+$verifiedRoots = @{}
+$packageHosts = @(
+    'download.pytorch.org', 'download-r2.pytorch.org',
+    'github.com', 'release-assets.githubusercontent.com',
+    'pypi.org', 'files.pythonhosted.org'
+)
+foreach ($packageHost in $packageHosts) {
+    $socket = [Net.Sockets.TcpClient]::new()
+    try {
+        $socket.Connect($packageHost, 443)
+        $stream = [Net.Security.SslStream]::new($socket.GetStream(), $false)
+        try {
+            $stream.AuthenticateAsClient($packageHost)
+            $leaf = [Security.Cryptography.X509Certificates.X509Certificate2]::new($stream.RemoteCertificate)
+            $chain = [Security.Cryptography.X509Certificates.X509Chain]::new()
+            try {
+                if (-not $chain.Build($leaf)) { throw "인증서 체인 검증 실패: $packageHost" }
+                $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate
+                if (-not $trustedRoots.ContainsKey($root.Thumbprint)) { throw "Windows 신뢰 저장소에서 루트를 찾지 못함: $packageHost" }
+                $verifiedRoots[$root.Thumbprint] = $trustedRoots[$root.Thumbprint]
+            }
+            finally { $chain.Dispose(); $leaf.Dispose() }
+        }
+        finally { $stream.Dispose() }
+    }
+    finally { $socket.Dispose() }
+}
+
+$buildCa = Join-Path $env:TEMP 'chat-bot-build-ca.pem'
+$pem = foreach ($root in $verifiedRoots.Values) {
+    "-----BEGIN CERTIFICATE-----"
+    [Convert]::ToBase64String($root.RawData, [Base64FormattingOptions]::InsertLineBreaks)
+    "-----END CERTIFICATE-----"
+}
+$pem | Set-Content -LiteralPath $buildCa -Encoding ascii
+
+docker compose -f compose.yaml -f compose.gpu.yaml build frontend
+if ($LASTEXITCODE -ne 0) { throw '프런트엔드 빌드 실패' }
+docker buildx build --load --platform linux/amd64 --target backend-gpu --secret "id=docker_build_ca,src=$buildCa" -t chat-bot-backend:gpu1 .
+if ($LASTEXITCODE -ne 0) { throw 'GPU 백엔드 빌드 실패' }
+```
+
+두 빌드가 끝나면 위의 이미지 확인과 저장 명령을 실행합니다.
+
+## 로컬 빌드 기록
+
+2026-12-09에 Windows의 WSL 2 기반 Docker Desktop에서 두 `linux/amd64` 이미지를 빌드하고 저장했습니다. `D:\chat-bot-docker-deploy\chat-bot-gpu1-linux-amd64.tar`의 이미지 목록에서 `chat-bot-backend:gpu1`과 `chat-bot-frontend:linux-amd64`를 확인했습니다. 아카이브 크기는 3,201,451,008바이트입니다.
+
+Windows에서 프런트엔드 이미지를 실행해 HTTP 200 응답을 확인했습니다. GPU 백엔드 이미지에서 사용자 공간 CUDA 라이브러리 링크를 확인했습니다. 배포 tar의 SHA-256은 두 방식으로 계산해 일치하는 것을 확인했습니다.
+
+`1efcc160484024d06e6b66c99275095e4644fe3ed2906220d8b99379d4df1a2f`

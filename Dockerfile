@@ -44,10 +44,16 @@ ENV PATH="/opt/venv/bin:$PATH" HOME=/tmp HF_HUB_OFFLINE=1 \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
 COPY requirements-docker.txt /tmp/requirements-docker.txt
-RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' \
+RUN --mount=type=secret,id=docker_build_ca \
+    if [ -s /run/secrets/docker_build_ca ]; then \
+        cat /etc/ssl/certs/ca-certificates.crt /run/secrets/docker_build_ca > /tmp/pip-ca-bundle.pem; \
+        export PIP_CERT=/tmp/pip-ca-bundle.pem; \
+    fi \
+    && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' \
     && python -m pip install --no-cache-dir -r /tmp/requirements-docker.txt \
        'llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.16-cu124/llama_cpp_python-0.3.16-cp312-cp312-linux_x86_64.whl' \
-    && python -m pip check
+    && python -m pip check \
+    && rm -f /tmp/pip-ca-bundle.pem
 
 WORKDIR /app
 COPY app/ ./app/

@@ -1,42 +1,48 @@
-# Docker Step 04 — Ubuntu에서 이미지 불러오기 및 실행
+# Docker Step 04 — PowerShell에서 Ubuntu 이미지 로드 및 기동
 
-[Step 03](Docker-Step03.md)의 전송과 체크섬 확인이 끝난 뒤, SSH에 접속한 Ubuntu 26 Linux 셸에서 실행합니다. 이미지에는 Linux AMD64용 실행 파일이 들어 있으므로 `uname -m`에서 `x86_64`가 표시되는지 확인합니다.
+[Step 03](Docker-Step03.md)의 전송을 마친 PowerShell 창에서 실행합니다. 새 창이라면 Step 03의 `$linuxServer`와 `$sshPort`부터 설정합니다. 명령은 SSH를 통해 Ubuntu 서버에서 실행됩니다.
 
-## 1. 서버에 이미지 불러오기
+## 1. 서버 확인과 이미지 로드
 
-```bash
-cd "$HOME/chat-bot-docker"
-uname -m
-docker compose version
-docker image load --input chat-bot-gpu1-linux-amd64.tar
-docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' chat-bot-backend:gpu1 chat-bot-frontend:linux-amd64
+```powershell
+ssh -p $sshPort $linuxServer 'uname -m && docker compose version'
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker image load --input chat-bot-gpu1-linux-amd64.tar'
+if ($LASTEXITCODE -ne 0) { throw '서버 이미지 로드 실패' }
+
+ssh -p $sshPort $linuxServer "docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' chat-bot-backend:gpu1 chat-bot-frontend:linux-amd64"
 ```
 
-## 2. 불러온 이미지에서 GPU 1번 확인
+Ubuntu는 `x86_64`, 두 이미지는 `linux/amd64`로 표시되어야 합니다.
 
-```bash
-nvidia-smi -i 1 --query-gpu=index,name,pci.bus_id,uuid --format=csv
-docker run --rm --pull=never --gpus 'device=1' chat-bot-backend:gpu1 nvidia-smi --query-gpu=name,pci.bus_id,uuid --format=csv
+## 2. 실제 서버 GPU 1번과 이미지에 전달된 GPU 확인
+
+```powershell
+ssh -p $sshPort $linuxServer 'nvidia-smi -i 1 --query-gpu=index,name,pci.bus_id,uuid --format=csv'
+ssh -p $sshPort $linuxServer 'docker run --rm --pull=never --gpus device=1 chat-bot-backend:gpu1 nvidia-smi --query-gpu=name,pci.bus_id,uuid --format=csv'
+if ($LASTEXITCODE -ne 0) { throw 'Docker 컨테이너에 GPU 1번 연결 실패' }
 ```
 
-두 명령에서 동일한 GPU UUID가 나오는지 확인합니다. 전달 검사에서 문제가 나면 [GPU 1번 배포 기록](Docker-GPU1.md)을 참고하세요.
+두 명령의 GPU UUID가 같은지 확인합니다.
 
-## 3. Compose로 기동
+## 3. 불러온 이미지로 기동
 
-```bash
-export COMPOSE_FILE=compose.yaml:compose.gpu.yaml
-export CHATBOT_UID="$(id -u)"
-export CHATBOT_GID="$(id -g)"
-docker compose config --quiet
-docker compose up -d --no-build --pull never --wait --wait-timeout 240
-docker compose ps
+```powershell
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker compose -f compose.yaml -f compose.gpu.yaml config --quiet'
+if ($LASTEXITCODE -ne 0) { throw '서버 Compose 설정 오류' }
+
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && CHATBOT_UID=$(id -u) CHATBOT_GID=$(id -g) docker compose -f compose.yaml -f compose.gpu.yaml up -d --no-build --pull never --wait --wait-timeout 240'
+if ($LASTEXITCODE -ne 0) { throw '챗봇 기동 또는 상태 검사 실패' }
+
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker compose -f compose.yaml -f compose.gpu.yaml ps'
 ```
 
-`--no-build --pull never`는 `docker image load`로 받은 이미지를 사용합니다. 서비스가 `healthy`가 되면 [Step 05](Docker-Step05.md)에서 질문, 출처와 GPU 메모리 사용을 확인합니다. 기동 상태를 자세히 확인할 때는 아래 명령을 사용합니다.
+`--no-build --pull never`로 서버가 `docker image load`로 받은 이미지를 실행합니다. 두 서비스가 `healthy`가 되면 [Step 05](Docker-Step05.md)로 진행합니다.
 
-```bash
-docker compose ps -a
-docker compose logs --tail=100 backend frontend
+기동이 실패하면 로그를 확인합니다.
+
+```powershell
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker compose -f compose.yaml -f compose.gpu.yaml ps -a'
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker compose -f compose.yaml -f compose.gpu.yaml logs --tail=100 backend frontend'
 ```
 
-호스트 `8080`을 이미 사용 중이라면 `export CHATBOT_HTTP_PORT=8081`로 설정한 뒤 기동합니다. 새 SSH 창에서는 `COMPOSE_FILE`과 변경한 포트를 다시 설정합니다.
+서버 `8080` 포트가 사용 중이라면 기동 명령의 `CHATBOT_UID` 앞에 `CHATBOT_HTTP_PORT=8081`을 추가하고, Step 05의 SSH 터널이 연결할 서버 포트를 `8081`로 지정합니다.
