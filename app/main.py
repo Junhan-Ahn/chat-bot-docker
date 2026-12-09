@@ -3,11 +3,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 import json
+import os
 import sys
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
-from llama_cpp import Llama
+from llama_cpp import Llama, llama_supports_gpu_offload
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "app"))
@@ -30,15 +31,21 @@ llm_lock = Lock()
 async def lifespan(app: FastAPI):
     global llm
 
-    llm = Llama(
+    n_gpu_layers = int(os.environ.get("CHATBOT_N_GPU_LAYERS", "0"))
+    model = Llama(
         model_path=str(MODEL_PATH),
         n_ctx=4096,
         n_threads=8,
-        n_gpu_layers=0,
+        n_gpu_layers=n_gpu_layers,
         verbose=False,
     )
 
-    print("Llama RAG 서버 준비 완료")
+    if n_gpu_layers != 0 and not llama_supports_gpu_offload():
+        model.close()
+        raise RuntimeError("GPU offload was requested but is unavailable to llama.cpp.")
+
+    llm = model
+    print(f"Llama RAG 서버 준비 완료 (n_gpu_layers={n_gpu_layers})")
     yield
     llm = None
 

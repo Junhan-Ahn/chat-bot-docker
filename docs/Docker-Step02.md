@@ -1,21 +1,51 @@
-# Docker Step 02 — 이미지와 Compose 구성
+# Docker Step 02 — Windows에서 Linux 이미지 빌드 및 저장
 
-하나의 `Dockerfile`에서 CPU 백엔드와 Python 정적 프런트엔드 이미지를 만듭니다. Linux에서는 `compose.yaml`로 두 서비스를 함께 실행합니다.
+NVIDIA L4 서버용 배포는 `compose.yaml`과 `compose.gpu.yaml`을 함께 사용합니다. Windows의 Linux 컨테이너 엔진에서 백엔드·프런트엔드 이미지를 만들고, Ubuntu 서버에는 저장한 이미지 파일을 전달합니다.
 
-| 서비스 | 동작 |
+| 이미지 | 동작 |
 | --- | --- |
-| `backend` | 컨테이너 내부 `8000` 포트에서 FastAPI, Llama, FAISS를 실행합니다. |
-| `frontend` | `CHATBOT_BACKEND=http://backend:8000`으로 API 요청을 전달합니다. Linux 호스트의 `127.0.0.1:8080`으로 연결합니다. |
+| `chat-bot-backend:gpu1` | Linux AMD64에서 FastAPI, CUDA Llama와 FAISS를 실행합니다. 서버에서 실행할 때 호스트 GPU 1번을 연결합니다. |
+| `chat-bot-frontend:linux-amd64` | 브라우저 화면을 제공하고 `http://backend:8000`으로 API 요청을 전달합니다. |
 
-백엔드 이미지는 Python 3.11을 사용하며 PyTorch는 CPU wheel을 설치합니다. `llama-cpp-python`은 빌드 단계에서 Linux용으로 컴파일합니다. `.dockerignore`는 이미지 빌드에 필요한 소스와 프런트엔드 자산만 허용합니다. Compose가 런타임에 `models`, `data/processed`, `data/index`를 백엔드에 읽기 전용으로 연결합니다.
+## 1. Windows PowerShell에서 Docker 엔진 확인
 
-Linux 서버에 소스와 데이터를 올린 다음 프로젝트 폴더에서 아래 명령으로 Compose 구성을 검사할 수 있습니다. 실제 빌드와 기동은 [Step 04](Docker-Step04.md)에서 실행합니다.
-
-```bash
-cd "$HOME/chat-bot-docker"
-docker compose config --quiet
+```powershell
+Set-Location 'D:\chat-bot-docker'
+docker compose version
+docker info --format '{{.OSType}}'
 ```
 
-## 검증 결과
+`docker info`에서 `linux`가 나오면 진행합니다. Windows에서 이미지를 빌드할 때는 CUDA GPU 연결이 필요하지 않습니다. GPU는 Ubuntu 서버에서 백엔드 컨테이너를 실행할 때 연결합니다.
 
-Windows에서 YAML을 읽어 Dockerfile 빌드 대상, 서비스 주소, 상태 검사 명령, 데이터 마운트 경로를 대조했습니다. 검색 패키지의 버전이 기존 Windows 환경과 일치하며 Linux x86-64용 PyTorch CPU wheel이 배포되는 것도 확인했습니다. Linux에서의 이미지 빌드와 Compose 실행은 서버 단계에서 확인합니다.
+## 2. Windows PowerShell에서 이미지 빌드
+
+```powershell
+$composeFiles = @('-f', 'compose.yaml', '-f', 'compose.gpu.yaml')
+docker compose @composeFiles config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Compose 설정 검사 실패' }
+
+docker compose @composeFiles build
+if ($LASTEXITCODE -ne 0) { throw 'Linux 이미지 빌드 실패' }
+
+docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' chat-bot-backend:gpu1 chat-bot-frontend:linux-amd64
+```
+
+두 이미지가 모두 `linux/amd64`인지 확인합니다. GPU 백엔드는 CUDA 12.8.1 런타임과 Python 3.12를 사용하며 `llama-cpp-python` 0.3.16의 CUDA 12.4 wheel을 설치합니다. 문서 임베딩에는 PyTorch CPU wheel을 사용합니다. [.dockerignore](../.dockerignore)는 코드와 화면 자산만 빌드 컨텍스트에 포함합니다.
+
+## 3. 두 이미지를 한 파일로 저장
+
+```powershell
+$deployDir = 'D:\chat-bot-docker-deploy'
+New-Item -ItemType Directory -Force $deployDir | Out-Null
+$archive = Join-Path $deployDir 'chat-bot-gpu1-linux-amd64.tar'
+
+docker image save --output $archive chat-bot-backend:gpu1 chat-bot-frontend:linux-amd64
+if ($LASTEXITCODE -ne 0) { throw '이미지 저장 실패' }
+
+$hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  chat-bot-gpu1-linux-amd64.tar" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
+Copy-Item -LiteralPath '.\compose.yaml','.\compose.gpu.yaml' -Destination $deployDir
+Get-ChildItem -LiteralPath $deployDir | Select-Object Name, Length
+```
+
+이미지 파일과 Compose 설정을 [Step 03](Docker-Step03.md)에서 서버로 전송합니다. GPU 변경 파일과 서버 확인 기준은 [GPU 1번 배포 기록](Docker-GPU1.md)에 있습니다.

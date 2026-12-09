@@ -33,6 +33,28 @@ USER 1000:1000
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
+FROM nvidia/cuda:12.8.1-runtime-ubuntu24.04 AS backend-gpu
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" HOME=/tmp HF_HUB_OFFLINE=1 \
+    PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+COPY requirements-docker.txt /tmp/requirements-docker.txt
+RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' \
+    && python -m pip install --no-cache-dir -r /tmp/requirements-docker.txt \
+       'llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.16-cu124/llama_cpp_python-0.3.16-cp312-cp312-linux_x86_64.whl' \
+    && python -m pip check
+
+WORKDIR /app
+COPY app/ ./app/
+USER 1000:1000
+EXPOSE 8000
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
 FROM base AS frontend
 
 WORKDIR /app/frontend

@@ -1,0 +1,19 @@
+services:
+  backend:
+    image: chat-bot-backend:gpu1
+    platform: linux/amd64
+    build:
+      target: backend-gpu
+    environment:
+      CHATBOT_N_GPU_LAYERS: "-1"
+      NVIDIA_DRIVER_CAPABILITIES: "compute,utility"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["1"]
+              capabilities: [gpu]
+  frontend:
+    image: chat-bot-frontend:linux-amd64
+    platform: linux/amd64
