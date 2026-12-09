@@ -9,8 +9,11 @@ $linuxServer = Read-Host 'SSH 계정@서버'
 $sshPort = Read-Host 'SSH 포트 (기본 22)'
 if (-not $sshPort) { $sshPort = '22' }
 
-ssh -p $sshPort $linuxServer 'mkdir -p ~/chat-bot-docker/data/processed ~/chat-bot-docker/data/index'
-if ($LASTEXITCODE -ne 0) { throw '서버 폴더 생성 실패' }
+ssh -p $sshPort $linuxServer 'mkdir -p ~/chat-bot-docker'
+if ($LASTEXITCODE -ne 0) { throw '서버 프로젝트 폴더 생성 실패' }
+
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && mkdir -p data/processed data/index'
+if ($LASTEXITCODE -ne 0) { throw '서버 검색 데이터 폴더 생성 실패' }
 ```
 
 ## 2. 이미지와 Compose 파일 전송
@@ -46,3 +49,8 @@ if ($LASTEXITCODE -ne 0) { throw '서버의 모델, 검색 데이터 또는 Comp
 ```
 
 성공하면 같은 PowerShell 창에서 [Step 04](Docker-Step04.md)로 진행합니다.
+
+
+## 2026-12-09 실행 기록
+
+Ubuntu에 SSH로 접속해 프로젝트 폴더를 만들고 이동한 뒤 검색 데이터 하위 폴더를 만들었습니다. 위 PowerShell 명령은 같은 작업을 수행합니다. Windows에서 이미지와 설정 파일 네 개를 전송하고 서버에서 SHA-256 검사 결과 `OK`를 확인했습니다. 이어서 모델 폴더, 문서 조각, FAISS 인덱스와 메타데이터를 전송했습니다.

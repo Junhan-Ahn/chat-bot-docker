@@ -16,6 +16,7 @@ winget.exe install --id Microsoft.WSL --exact --source winget --accept-source-ag
 winget.exe install --id Docker.DockerDesktop --exact --source winget --accept-source-agreements --disable-interactivity
 wsl.exe --status
 docker desktop start --detach
+docker desktop status
 ```
 
 설치 직후에도 기존 PowerShell에서 Docker나 자격 증명 도구를 찾지 못하면 새 PowerShell을 열거나 현재 창에 경로를 추가합니다.
@@ -127,3 +128,20 @@ if ($LASTEXITCODE -ne 0) { throw 'GPU 백엔드 빌드 실패' }
 Windows에서 프런트엔드 이미지를 실행해 HTTP 200 응답을 확인했습니다. GPU 백엔드 이미지에서 사용자 공간 CUDA 라이브러리 링크를 확인했습니다. 배포 tar의 SHA-256은 두 방식으로 계산해 일치하는 것을 확인했습니다.
 
 `1efcc160484024d06e6b66c99275095e4644fe3ed2906220d8b99379d4df1a2f`
+
+
+## 2026-12-09 실행 기록
+
+- 최초 `wsl.exe --install --no-distribution` 실행 후 관리자 PowerShell에서 위 `Microsoft.WSL` 패키지 설치 명령을 사용했습니다. `wsl.exe --status`에서 기본 버전 2를 확인했습니다.
+- Docker Desktop 설치 중 파일 잠금이 발생해 설치를 다시 실행했습니다. 설치 후 Linux 엔진으로 실행되는 것을 확인했습니다.
+- 새 Docker 설치 경로를 현재 PowerShell의 `PATH`에 추가해 `docker-credential-desktop`을 찾도록 한 뒤 이미지 빌드를 다시 진행했습니다.
+- 이미지 빌드 중 PyTorch HTTPS 인증서 검증 오류가 발생했습니다. 위 인증서 확인 절차로 Windows에서 검증된 루트를 준비해 GPU 백엔드의 BuildKit 시크릿으로 전달했습니다.
+- 두 `linux/amd64` 이미지와 Compose 파일 두 개를 `D:\chat-bot-docker-deploy`에 준비했습니다. 프런트엔드 이미지의 HTTP 200 응답과 배포 아카이브의 체크섬을 확인했습니다.
+
+빌드에 사용한 로컬 엔진을 다시 확인하는 명령입니다.
+
+```powershell
+docker --context desktop-linux info --format '{{.OSType}}/{{.Architecture}}'
+```
+
+배포용 CUDA 백엔드와 프런트엔드는 [Step 03](Docker-Step03.md)으로 전송합니다.

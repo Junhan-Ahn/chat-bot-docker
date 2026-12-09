@@ -46,3 +46,10 @@ ssh -p $sshPort $linuxServer 'cd ~/chat-bot-docker && docker compose -f compose.
 ```
 
 서버 `8080` 포트가 사용 중이라면 기동 명령의 `CHATBOT_UID` 앞에 `CHATBOT_HTTP_PORT=8081`을 추가하고, Step 05의 SSH 터널이 연결할 서버 포트를 `8081`로 지정합니다.
+
+
+## 2026-12-09 실행 기록
+
+- `docker image load`에서 `chat-bot-backend:gpu1`과 `chat-bot-frontend:linux-amd64`가 로드됐습니다. 두 이미지 모두 `linux/amd64`로 확인했습니다.
+- 호스트 GPU 1번과 CUDA 12.8.1 컨테이너에서 확인한 NVIDIA L4의 PCI 주소 및 GPU UUID가 일치했습니다.
+- 최초 기동 시 두 컨테이너 모두 `Healthy`였습니다. 최초 프런트엔드 호스트 주소는 `127.0.0.1:8080`이었습니다. 최종 주소와 포트는 [Step 06](Docker-Step06.md)에서 적용합니다.

@@ -150,3 +150,10 @@ Start-Process $frontendUrl
 | `WinError 10048` | 기존 서버가 `8000` 또는 `8080`을 사용 중인지 확인합니다. 기존 서버를 종료한 뒤 다시 실행합니다. |
 | `WinError 10049` | `frontend/server.py`에 지정된 수신 IP가 현재 PC에 할당되어 있는지 확인합니다. |
 | 프런트엔드 `/api/health`에서 `502` | 백엔드 `/health`를 먼저 확인하고, 프런트엔드를 시작한 창의 `CHATBOT_BACKEND`가 백엔드 주소와 일치하는지 확인합니다. |
+
+
+## 2026-12-09 실행 기록
+
+`D:\AI-Chatbot`의 작업 데이터로 `D:\chat-bot-docker`를 준비했습니다. 대상 가상환경에 검색 패키지를 설치하고 결합 검색을 실행해 결과를 확인했습니다. 설치 가이드 추가와 기존 단계 문서 정리는 GitHub 커밋에서 확인할 수 있습니다. [설치 가이드 추가](https://github.com/Junhan-Ahn/chat-bot-docker/commit/a6135368299bdd279c7d33f1339add58cd657101) · [이전 문서 정리](https://github.com/Junhan-Ahn/chat-bot-docker/commit/837de03fee9362c1f5164fbfd22a1748f4bb9115)
+
+Windows에서 준비한 이미지로 Ubuntu에 배포하는 작업은 [Docker Step 01](Docker-Step01.md)부터 이어집니다.

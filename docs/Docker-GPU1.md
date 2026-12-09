@@ -22,10 +22,17 @@ Ubuntu 26 서버에서 두 개의 L4와 호스트 CUDA가 동작합니다. 챗�
 1. Windows의 Linux 컨테이너 엔진에서 두 이미지를 빌드하고 저장합니다. [Step 02](Docker-Step02.md)
 2. 이미지 tar와 Compose 파일, 필요한 모델·검색 데이터를 서버로 전송합니다. [Step 03](Docker-Step03.md)
 3. Ubuntu에서 이미지를 불러오고 GPU 1번으로 실행합니다. [Step 04](Docker-Step04.md)
-4. UUID와 추론 프로세스의 GPU 메모리, 챗봇 응답을 확인합니다. [Step 05](Docker-Step05.md)
+4. 모델 준비 상태와 초기 SSH 터널 접속을 확인합니다. [Step 05](Docker-Step05.md)
+5. 기존 포트를 피해 서버 물리 IPv4로 직접 접속할 수 있게 설정합니다. [Step 06](Docker-Step06.md)
+6. 기존 Docker 서비스의 상태와 GPU UUID, 백엔드 PID를 대조합니다. [Step 07](Docker-Step07.md)
 
 호스트 CUDA는 동작을 확인했습니다. 불러온 이미지에서 장치 전달 검사에 실패하면 [NVIDIA Container Toolkit의 Docker 런타임 설정](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)을 확인합니다.
 
 ## 검증 상태
 
-로컬에서 Compose 대상, 장치 예약, 앱의 레이어 설정과 GPU 사용 불가 시 시작 오류를 검사했습니다. Windows에서 두 Linux 이미지를 빌드해 배포용 tar로 저장했습니다. [Step 02](Docker-Step02.md)에 빌드 및 저장 기록을 추가했습니다. 서버의 GPU UUID·메모리 확인은 [Step 05](Docker-Step05.md)에서 수행합니다.
+로컬에서 Compose 대상, 장치 예약, 앱의 레이어 설정과 GPU 사용 불가 시 시작 오류를 검사했습니다. Windows에서 두 Linux 이미지를 빌드해 배포용 tar로 저장했습니다. [Step 02](Docker-Step02.md)에 빌드 및 저장 기록을 추가했습니다. Ubuntu 서버에서 챗봇을 기동하고 GPU 1번과 백엔드 PID가 일치하는 것을 확인했습니다. 최종 상태는 [Step 07](Docker-Step07.md)에 기록했습니다.
+
+
+## 2026-12-09 서버 구성 변경
+
+Ubuntu 서버에 `compose.ports.yaml`을 추가하고 서버의 `compose.yaml`에서 프런트엔드 수신 주소를 물리 IPv4의 `18080`으로 조정했습니다. 재현 명령은 [Step 06](Docker-Step06.md)에서 확인합니다.
