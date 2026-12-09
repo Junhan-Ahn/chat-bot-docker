@@ -114,17 +114,15 @@ $chatbotPython = 'D:\chat-bot-docker\.venv\Scripts\python.exe'
 
 ## 5. 프런트엔드 실행 · PowerShell 창 2
 
-[frontend/server.py](../frontend/server.py)의 마지막 서버 시작 줄에 바인딩 주소가 지정되어 있습니다. 해당 IP가 현재 PC에 할당된 경우 그 주소의 `8080` 포트로 접속하세요. 현재 PC에서만 접속하려면 새 체크아웃의 파일에서 마지막 서버 시작 줄의 IP를 `127.0.0.1`로 바꿉니다.
-
-```python
-ThreadingHTTPServer(('127.0.0.1', 8080), Handler).serve_forever()
-```
+[frontend/server.py](../frontend/server.py)는 기본적으로 `127.0.0.1:8080`에서 수신합니다. 다른 주소나 포트가 필요한 경우 `CHATBOT_FRONTEND_HOST`와 `CHATBOT_FRONTEND_PORT`를 설정하세요.
 
 **프런트엔드를 시작하기 전에 같은 PowerShell 창에서 `CHATBOT_BACKEND`를 설정합니다.** 방법 A를 선택했다면 이 창에서도 `$chatbotPython`에 기존 환경의 경로를 지정하세요.
 
 ```powershell
 Set-Location 'D:\chat-bot-docker'
 $chatbotPython = 'D:\chat-bot-docker\.venv\Scripts\python.exe'
+$env:CHATBOT_FRONTEND_HOST = '127.0.0.1'
+$env:CHATBOT_FRONTEND_PORT = '8080'
 $env:CHATBOT_BACKEND = 'http://127.0.0.1:8000'
 & $chatbotPython .\frontend\server.py
 ```

@@ -1,4 +1,4 @@
-"""Local-only static frontend and same-origin proxy to FastAPI :8000."""
+"""Static frontend and same-origin proxy to FastAPI."""
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,7 +68,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 if __name__ == '__main__':
-    print('서울에너지공사 챗봇 프런트엔드: http://127.0.0.1:8080')
-    print('AI 백엔드:', BACKEND)
-    #ThreadingHTTPServer(('127.0.0.1', 8080), Handler).serve_forever()
-ThreadingHTTPServer(('211.60.255.73', 8080), Handler).serve_forever()
+    host = os.environ.get('CHATBOT_FRONTEND_HOST', '127.0.0.1')
+    port = int(os.environ.get('CHATBOT_FRONTEND_PORT', '8080'))
+
+    with ThreadingHTTPServer((host, port), Handler) as server:
+        print(f'서울에너지공사 챗봇 프런트엔드: http://{host}:{server.server_port}')
+        print('AI 백엔드:', BACKEND)
+        server.serve_forever()

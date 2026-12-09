@@ -1,0 +1,50 @@
+services:
+  backend:
+    build:
+      context: .
+      target: backend
+    user: "${CHATBOT_UID:-1000}:${CHATBOT_GID:-1000}"
+    volumes:
+      - type: bind
+        source: ./models
+        target: /app/models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/processed
+        target: /app/data/processed
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/index
+        target: /app/data/index
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from json import load; from urllib.request import urlopen; assert load(urlopen('http://127.0.0.1:8000/health', timeout=3))['model_loaded']"]
+      start_period: 60s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    environment:
+      CHATBOT_FRONTEND_HOST: "0.0.0.0"
+      CHATBOT_FRONTEND_PORT: "8080"
+      CHATBOT_BACKEND: "http://backend:8000"
+    ports:
+      - "127.0.0.1:${CHATBOT_HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from json import load; from urllib.request import urlopen; assert load(urlopen('http://127.0.0.1:8080/api/health', timeout=3))['model_loaded']"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

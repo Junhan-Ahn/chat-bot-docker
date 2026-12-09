@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!requirements-docker.txt
+!app/
+!app/**/*.py
+!frontend/
+!frontend/server.py
+!frontend/index.html
+!frontend/document.html
+!frontend/app.js
+!frontend/styles.css
+!frontend/assets/
+!frontend/assets/**
+**/__pycache__/
+**/*.py[cod]
