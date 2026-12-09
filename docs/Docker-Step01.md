@@ -20,6 +20,7 @@ Windows에서 동작하는 `D:\chat-bot-docker`의 소스코드를 Linux CPU 컨
 | [Step 05](Docker-Step05.md) | 모델 상태와 질문·출처 확인. 초기 SSH 터널 접속 절차 포함 |
 | [Step 06](Docker-Step06.md) | 기존 포트를 피하고 서버 물리 IPv4에서 브라우저 직접 접속 |
 | [Step 07](Docker-Step07.md) | 기존 Docker 서비스와의 공존, GPU 메모리와 백엔드 PID 검증 |
+| [Step 08](Docker-Step08.md) | 챗봇 중지, 다시 시작, 상태 확인 |
 
 ## Windows PowerShell에서 확인
 
