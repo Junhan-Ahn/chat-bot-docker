@@ -7,6 +7,24 @@ Ubuntu 서버의 `~/chat-bot-docker`에서 시작한 프런트엔드와 GPU 백�
 | `frontend` | 서버 물리 IPv4의 `18080` | 브라우저 화면과 API 프록시 |
 | `backend` | `127.0.0.1:18000` | FastAPI, 문서 검색, Llama 추론 |
 
+## Ubuntu 서버에서 바로 실행
+
+Ubuntu 서버 터미널에 접속한 상태에서는 컨테이너 이름을 지정해 챗봇 두 개를 제어합니다.
+
+**중지**
+
+```bash
+docker stop chat-bot-docker-frontend-1 chat-bot-docker-backend-1
+```
+
+**다시 시작**
+
+```bash
+docker start chat-bot-docker-backend-1 chat-bot-docker-frontend-1
+```
+
+다시 시작한 뒤 `docker ps`에서 두 컨테이너가 `healthy`인지 확인합니다.
+
 ## 1. Windows PowerShell에서 SSH 정보 준비
 
 Step 03에서 설정한 변수가 같은 창에 있으면 그대로 사용해도 됩니다.
