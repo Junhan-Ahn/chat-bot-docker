@@ -1,6 +1,6 @@
 # Step00 — Windows PowerShell 설치 및 실행
 
-GitHub에서 받은 소스코드를 Windows PC에서 실행하는 절차입니다. 예시에서는 이미 동작하는 `D:\AI-Chatbot`에서 모델과 문서 데이터를 가져와 `D:\chat-bot-docker`를 실행합니다. 구성과 데이터 흐름은 [Step00 소프트웨어 구성도](Step00.md)를 참고하세요.
+GitHub에서 받은 소스코드를 Windows PC에서 실행하는 절차입니다. 예시에서는 이미 동작하는 `D:\AI-Chatbot`에서 모델과 문서 데이터를 가져와 `D:\chat-bot-docker`를 실행합니다.
 
 ## 1. 소스코드 준비
 
@@ -34,7 +34,7 @@ if ($LASTEXITCODE -ge 8) { throw '문서 데이터 복사 실패' }
 | `data\index\documents.faiss`, `data\index\metadata.json` | 의미 검색용 벡터 인덱스와 메타데이터 |
 | `data\documents\`, `data\raw\` | 문서를 다시 처리할 때 쓰는 원본 데이터 |
 
-`chunks.json`과 `data\index`는 같은 원본에서 복사하세요. 동작하는 데이터 세트를 통째로 가져왔으면 HWP 추출, 청크 분할, FAISS 인덱스 생성을 다시 할 필요가 없습니다. 문서가 바뀌어 인덱스를 새로 만들 때는 [Step04 문서 처리](Step04_detail.md)와 [Step05 인덱스 생성](step05_detail.md)을 참고하세요. 이 버전의 추출·분할 스크립트에는 `D:\AI-Chatbot` 경로가 지정되어 있으므로 다른 작업 폴더에서 실행하기 전에 스크립트의 입력·출력 경로를 확인하세요.
+`chunks.json`과 `data\index`는 같은 원본에서 복사하세요. 동작하는 데이터 세트를 통째로 가져왔으면 HWP 추출, 청크 분할, FAISS 인덱스 생성을 다시 할 필요가 없습니다. 문서가 바뀌면 [HWP 추출](../app/extract_hwp.py), [청크 분할](../app/chunk_documents.py), [FAISS 인덱스 생성](../app/build_embeddings.py) 순으로 실행해 검색 데이터를 갱신합니다. 이 버전의 추출·분할 스크립트에는 `D:\AI-Chatbot` 경로가 지정되어 있으므로 다른 작업 폴더에서 실행하기 전에 스크립트의 입력·출력 경로를 확인하세요.
 
 ## 3. Python 환경 준비
 
@@ -78,7 +78,17 @@ if ($LASTEXITCODE -ne 0) {
 & $chatbotPython -c "from llama_cpp import Llama; print('LLAMA_CPP_OK')"
 ```
 
-`LLAMA_CPP_OK`가 표시되지 않으면 [Step02의 Windows CPU 빌드 절차](Step02_detail.md)를 따라 `llama-cpp-python==0.3.16`을 해당 환경에 설치하세요. Step02의 설치 경로는 `D:\chat-bot-docker`에 맞춥니다.
+`LLAMA_CPP_OK`가 표시되지 않으면 Visual Studio C++ Build Tools와 CMake가 설치된 PC에서 **x64 Developer PowerShell for Visual Studio**를 열어 CPU 버전을 빌드합니다. 이 창에서 `Get-Command cl, nmake, cmake`로 빌드 도구가 잡히는지 확인하세요.
+
+```powershell
+Set-Location 'D:\chat-bot-docker'
+$chatbotPython = 'D:\chat-bot-docker\.venv\Scripts\python.exe'
+$env:CMAKE_GENERATOR = 'NMake Makefiles'
+$env:CMAKE_ARGS = '-DGGML_CUDA=OFF'
+& $chatbotPython -m pip install --no-binary llama-cpp-python 'llama-cpp-python==0.3.16'
+if ($LASTEXITCODE -ne 0) { throw 'Llama CPU 패키지 설치 실패' }
+& $chatbotPython -c "from llama_cpp import Llama; print('LLAMA_CPP_OK')"
+```
 
 검색 패키지는 가상환경별로 설치합니다. `sentence-transformers`를 처음 설치할 때는 PyTorch와 Transformers 등의 의존성도 설치되므로 다운로드가 많을 수 있습니다.
 
