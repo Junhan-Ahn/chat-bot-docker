@@ -82,3 +82,17 @@ curl -fsS --max-time 180 -H 'Content-Type: application/json; charset=utf-8' --da
 ```
 
 답변과 문서 출처를 대조합니다. 새 챗봇과 기존 챗봇이 함께 `healthy`이고 GPU 1번에 여유가 있으면 [Step 08](Change_model08.md)에서 새 프런트엔드를 서버 주소에 엽니다.
+
+## Ubuntu 실행 및 GPU 확인 결과
+
+- 새 프런트엔드 `127.0.0.1:18081`과 백엔드 `127.0.0.1:18001`이 모두 `healthy`였습니다. 새 프런트엔드의 `/api/health`는 `model_loaded: true`를 반환했습니다.
+- 기존 프런트엔드와 백엔드도 함께 `healthy`였습니다.
+- 실행 직전 L4 GPU 1번의 여유 메모리는 19,652 MiB였습니다. 실행 후 `docker top`으로 두 백엔드의 PID를 확인하고, 같은 GPU UUID에서 아래 메모리 사용을 확인했습니다.
+
+| 생성 모델 | GPU | 생성 프로세스 사용 메모리 |
+| --- | --- | ---: |
+| 기존 Llama | L4 GPU 1번 | 2,904 MiB |
+| 새 Gemma 4 | L4 GPU 1번 | 8,956 MiB |
+| 합계 | L4 GPU 1번 | 11,860 MiB |
+
+임베딩 인덱스 생성과 질의 검색은 CPU FP32로 설정했습니다. 배포한 이미지의 CPU용 PyTorch 확인은 [Step 05](Change_model05.md#빌드-및-저장-결과), 공개 주소의 실제 질문 검증은 [Step 08](Change_model08.md#최종-운영-확인-결과)에 기록했습니다.

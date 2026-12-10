@@ -190,11 +190,15 @@ git apply $patchPath
 ```
 
 ```powershell
-git diff --check
+git diff --check -- Dockerfile requirements-docker.txt app
 ```
 
 ```powershell
-git diff --stat
+git diff --stat -- Dockerfile requirements-docker.txt app
 ```
 
 위 표의 소스·빌드 파일 여섯 개가 바뀐 것을 확인한 뒤, [Step 04](Change_model04.md)에서 인덱스를 만듭니다.
+
+## 적용 결과
+
+`D:\chat-bot-docker-change-model`에서 초기 패치 적용을 확인했습니다. 대상 소스·빌드 파일 6개에 42줄 추가와 24줄 삭제가 있었고, 지정한 파일의 `git diff --check`를 통과했습니다. 긴 문서의 CPU 처리 변경은 [Step 04](Change_model04.md), Docker 이미지 의존성 변경은 [Step 05](Change_model05.md)에 이어서 기록했습니다.

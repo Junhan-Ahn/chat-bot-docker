@@ -76,3 +76,10 @@ Copy-Item -LiteralPath 'D:\chat-bot-docker\data\processed\chunks.json' -Destinat
 ```
 
 복사한 문서 조각은 새 검색 인덱스를 만들 때 사용합니다. 새 모델은 [Step 02](Change_model02.md)에서 받습니다.
+
+## 사전 점검 결과
+
+- Windows Docker Desktop 엔진에서 `linux/x86_64`를 확인했습니다.
+- Ubuntu에서 기존 프런트엔드와 백엔드가 `healthy`였고, 호스트 GPU 1번이 NVIDIA L4임을 확인했습니다.
+- 서버의 `/home` 사용 가능 공간은 사전 점검에서 219 GB였습니다.
+- 최종 공개 포트와 기존 챗봇 동시 운영 결과는 [Step 08](Change_model08.md#최종-운영-확인-결과)에 기록했습니다.
