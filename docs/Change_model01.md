@@ -2,7 +2,7 @@
 
 목표는 답변 생성 모델을 Gemma 4 12B IT Q4_K_M으로 바꾸고, 문서와 질문 임베딩을 EmbeddingGemma 2 텍스트 전용으로 교체하는 것입니다. **답변 생성은 Ubuntu의 L4 GPU 1번, 질문 임베딩과 인덱스 생성은 CPU**에서 실행합니다.
 
-Windows PowerShell에서 빌드하고 Ubuntu로 전송합니다. 기존 챗봇은 새 후보를 검증하는 동안 운영 포트 `18080`에서 계속 실행합니다. 예상 시간은 첫 비교와 확인까지 약 2~4시간입니다.
+Windows PowerShell에서 빌드하고 Ubuntu로 전송합니다. 기존 챗봇은 운영 포트 `18080`에서 계속 실행합니다. 새 챗봇은 서버의 `~/chat-bot-gemma-docker`에 별도로 배포하고 새 프런트엔드 포트는 `18081`, 내부 백엔드 포트는 `18001`을 사용합니다. 예상 시간은 첫 비교와 확인까지 약 2~4시간입니다.
 
 | 단계 | 완료 조건 |
 | --- | --- |
@@ -11,9 +11,9 @@ Windows PowerShell에서 빌드하고 Ubuntu로 전송합니다. 기존 챗봇�
 | [Step 03](Change_model03.md) | 작업 복사본에 백엔드 변경 적용 |
 | [Step 04](Change_model04.md) | CPU에서 새 FAISS 인덱스 생성 및 검색 비교 |
 | [Step 05](Change_model05.md) | 새 GPU 백엔드 이미지 빌드 및 tar 저장 |
-| [Step 06](Change_model06.md) | Ubuntu에 이미지·모델·인덱스 전송 및 로드 |
-| [Step 07](Change_model07.md) | 운영 포트와 분리한 테스트에서 GPU·질문·출처 검증 |
-| [Step 08](Change_model08.md) | 운영 전환과 복구 절차 확인 |
+| [Step 06](Change_model06.md) | Ubuntu의 새 디렉터리에 이미지·모델·인덱스 전송 및 로드 |
+| [Step 07](Change_model07.md) | 별도 Compose 프로젝트에서 GPU·질문·출처 검증 |
+| [Step 08](Change_model08.md) | 새 프런트엔드 공개와 기존 서비스 동시 운영 확인 |
 
 ## Windows에서 엔진 확인
 
