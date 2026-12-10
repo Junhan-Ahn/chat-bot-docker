@@ -138,11 +138,11 @@ scp -P $sshPort -r .\data\index\embeddinggemma-2 "${linuxServer}:chat-bot-gemma-
 ```
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\data\processed\chunks.json','.\models\gemma-4-12b-it-Q4_K_M.gguf'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\data\processed\chunks.json','.\models\gemma-4-12b-it-Q4_K_M.gguf','.\models\embeddinggemma-2\model.safetensors'
 ```
 
 ```powershell
-ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && sha256sum data/processed/chunks.json models/gemma-4-12b-it-Q4_K_M.gguf'
+ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && sha256sum data/processed/chunks.json models/gemma-4-12b-it-Q4_K_M.gguf models/embeddinggemma-2/model.safetensors'
 ```
 
 ```powershell
@@ -164,3 +164,10 @@ ssh -p $sshPort $linuxServer "docker image inspect --format '{{.Os}}/{{.Architec
 ```
 
 두 이미지가 `linux/amd64`로 확인되면 [Step 07](Change_model07.md)로 이동합니다.
+
+## 전송 및 로드 결과
+
+- 새 디렉터리 `~/chat-bot-gemma-docker`와 하위 모델·데이터 디렉터리를 만들기 전, 서버 리스너와 Docker 포트 목록에서 `18001`과 `18081`이 비어 있음을 확인했습니다.
+- 이미지 tar, 체크섬, `compose.gemma.yaml`, `compose.model.yaml`을 전송했습니다. 이미지 tar 전송 시간은 6분 15초였습니다.
+- `chunks.json`, Gemma 4 GGUF, EmbeddingGemma 2의 `model.safetensors`는 Windows와 Ubuntu의 SHA256이 각각 일치했습니다. FAISS 파일과 메타데이터도 새 디렉터리에 전송했습니다.
+- 서버에서 이미지 tar 체크섬이 `OK`였고 `Loaded image: chat-bot-backend:gemma4-12b-eg2-v1`을 확인했습니다.
