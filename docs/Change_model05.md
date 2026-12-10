@@ -2,7 +2,66 @@
 
 [Step 04](Change_model04.md)에서 새 인덱스와 검색 결과를 확인한 뒤 진행합니다. Windows Docker Desktop에서 Linux AMD64용 백엔드만 빌드합니다. Ubuntu에서 사용 중인 프런트엔드 이미지는 그대로 사용합니다.
 
-## 새 백엔드 이미지 확인
+## Docker 의존성 패치
+
+Step 04에서 확인한 `Pillow==13.0.0`을 `requirements-docker.txt`에 추가합니다. `Dockerfile`의 CPU 빌드와 GPU 빌드에 `torchvision==0.29.2+cpu`를 추가합니다. 두 대상 모두 Pillow와 TorchVision을 가져올 수 있고 PyTorch가 CPU 버전인지 검사합니다. Gemma 4의 CUDA 실행은 기존 llama.cpp GPU wheel을 사용합니다.
+
+```powershell
+$dockerPatch = Join-Path $deploy 'docker-embeddinggemma-deps.patch'
+$patch = @'
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -12,7 +12,7 @@
+ COPY requirements-docker.txt /tmp/requirements-docker.txt
+ ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_CUDA=OFF"
+ 
+-RUN /opt/venv/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' \
++RUN /opt/venv/bin/pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' 'torchvision==0.29.2+cpu' \
+     && /opt/venv/bin/pip install --no-cache-dir --no-binary llama-cpp-python -r /tmp/requirements-docker.txt \
+     && /opt/venv/bin/pip check
+ 
+@@ -25,7 +25,7 @@
+ COPY --from=backend-build /opt/venv /opt/venv
+ ENV PATH="/opt/venv/bin:$PATH" HOME=/tmp HF_HUB_OFFLINE=1
+ 
+-RUN python -c "from llama_cpp import Llama; import fastapi, uvicorn, faiss, sentence_transformers, torch; assert torch.version.cuda is None"
++RUN python -c "from llama_cpp import Llama; import fastapi, uvicorn, faiss, sentence_transformers, torch, torchvision, PIL; assert torch.version.cuda is None"
+ 
+ WORKDIR /app
+ COPY app/ ./app/
+@@ -49,10 +49,11 @@
+         cat /etc/ssl/certs/ca-certificates.crt /run/secrets/docker_build_ca > /tmp/pip-ca-bundle.pem; \
+         export PIP_CERT=/tmp/pip-ca-bundle.pem; \
+     fi \
+-    && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' \
++    && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0+cpu' 'torchvision==0.29.2+cpu' \
+     && python -m pip install --no-cache-dir -r /tmp/requirements-docker.txt \
+        'llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.29-cu124/llama_cpp_python-0.3.29-py3-none-manylinux_2_35_x86_64.whl' \
+     && python -m pip check \
++    && python -c "import torch, torchvision, PIL; assert torch.version.cuda is None" \
+     && rm -f /tmp/pip-ca-bundle.pem
+ 
+ WORKDIR /app
+--- a/requirements-docker.txt
++++ b/requirements-docker.txt
+@@ -6,3 +6,4 @@
+ faiss-cpu==1.16.1
+ sentence-transformers==6.1.0
+ torch==2.15.0
++Pillow==13.0.0
+'@
+[IO.File]::WriteAllText($dockerPatch, ($patch -replace '\r\n', [string][char]10) + [char]10, [Text.UTF8Encoding]::new($false))
+```
+
+```powershell
+git apply --check $dockerPatch
+```
+
+```powershell
+git apply $dockerPatch
+```
+
+## 새 백엔드 이미지 빌드 및 확인
 
 ```powershell
 Set-Location $work
@@ -10,6 +69,12 @@ Set-Location $work
 
 ```powershell
 docker --context desktop-linux buildx build --load --platform linux/amd64 --target backend-gpu --tag chat-bot-backend:gemma4-12b-eg2-v1 .
+```
+
+Docker 빌드에서도 사내 인증서 오류가 나면 [Docker 빌드 인증서 절차](Docker-Step02.md#https-인증서-오류가-있는-windows-빌드-환경)에서 만든 `$buildCa`를 빌드 시크릿으로 전달합니다.
+
+```powershell
+docker --context desktop-linux buildx build --load --platform linux/amd64 --target backend-gpu --secret "id=docker_build_ca,src=$buildCa" --tag chat-bot-backend:gemma4-12b-eg2-v1 .
 ```
 
 ```powershell
