@@ -12,23 +12,29 @@ $sshPort = Read-Host 'SSH 포트 (기본 22)'
 if (-not $sshPort) { $sshPort = '22' }
 ```
 
-```powershell
-ssh -p $sshPort $linuxServer "ss -H -ltn '( sport = :18001 or sport = :18081 )'"
-```
+PowerShell에서 Ubuntu 서버에 SSH로 접속합니다. 이후 서버 점검과 디렉터리 생성은 접속한 Linux 셸에서 실행합니다.
 
 ```powershell
-ssh -p $sshPort $linuxServer 'docker ps --format "table {{.Names}}\t{{.Ports}}"'
+ssh -p $sshPort $linuxServer
+```
+
+```bash
+ss -H -ltn '( sport = :18001 or sport = :18081 )'
+```
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Ports}}'
 ```
 
 두 포트가 비어 있으면 새 디렉터리를 준비합니다.
 
-```powershell
-ssh -p $sshPort $linuxServer 'mkdir -p ~/chat-bot-gemma-docker/models ~/chat-bot-gemma-docker/data/processed ~/chat-bot-gemma-docker/data/index'
+```bash
+mkdir -p ~/chat-bot-gemma-docker/models ~/chat-bot-gemma-docker/data/processed ~/chat-bot-gemma-docker/data/index
 ```
 
 ## Gemma 전용 Compose 파일 준비
 
-GPU 1번은 기존과 같은 물리 L4입니다. 두 백엔드를 함께 실행할 때는 GPU 메모리 사용량을 합산합니다. 프런트엔드는 서버에 이미 있는 이미지를 사용해 새 컨테이너로 실행합니다. 첫 테스트에서는 프런트엔드도 Ubuntu 내부 주소에 바인딩됩니다.
+설정 작성과 파일 전송은 Windows PowerShell 창에서 실행합니다. GPU 1번은 기존과 같은 물리 L4입니다. 두 백엔드를 함께 실행할 때는 GPU 메모리 사용량을 합산합니다. 프런트엔드는 서버에 이미 있는 이미지를 사용해 새 컨테이너로 실행합니다. 첫 테스트에서는 프런트엔드도 Ubuntu 내부 주소에 바인딩됩니다.
 
 ```powershell
 $deploy = 'D:\chat-bot-model-deploy'
@@ -141,26 +147,32 @@ scp -P $sshPort -r .\data\index\embeddinggemma-2 "${linuxServer}:chat-bot-gemma-
 Get-FileHash -Algorithm SHA256 -LiteralPath '.\data\processed\chunks.json','.\models\gemma-4-12b-it-Q4_K_M.gguf','.\models\embeddinggemma-2\model.safetensors'
 ```
 
-```powershell
-ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && sha256sum data/processed/chunks.json models/gemma-4-12b-it-Q4_K_M.gguf models/embeddinggemma-2/model.safetensors'
+SSH로 접속한 Linux 셸에서 새 프로젝트 폴더로 이동해 체크섬을 비교합니다.
+
+```bash
+cd ~/chat-bot-gemma-docker
 ```
 
-```powershell
-ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && ls -lh models/embeddinggemma-2/model.safetensors data/index/embeddinggemma-2/documents.faiss data/index/embeddinggemma-2/metadata.json'
+```bash
+sha256sum data/processed/chunks.json models/gemma-4-12b-it-Q4_K_M.gguf models/embeddinggemma-2/model.safetensors
+```
+
+```bash
+ls -lh models/embeddinggemma-2/model.safetensors data/index/embeddinggemma-2/documents.faiss data/index/embeddinggemma-2/metadata.json
 ```
 
 ## tar 검증 및 로드
 
-```powershell
-ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && sha256sum -c chat-bot-backend-gemma4-12b-eg2-v1-linux-amd64.tar.sha256'
+```bash
+sha256sum -c chat-bot-backend-gemma4-12b-eg2-v1-linux-amd64.tar.sha256
 ```
 
-```powershell
-ssh -p $sshPort $linuxServer 'cd ~/chat-bot-gemma-docker && docker image load --input chat-bot-backend-gemma4-12b-eg2-v1-linux-amd64.tar'
+```bash
+docker image load --input chat-bot-backend-gemma4-12b-eg2-v1-linux-amd64.tar
 ```
 
-```powershell
-ssh -p $sshPort $linuxServer "docker image inspect --format '{{.Os}}/{{.Architecture}}' chat-bot-backend:gemma4-12b-eg2-v1 chat-bot-frontend:linux-amd64"
+```bash
+docker image inspect --format '{{.Os}}/{{.Architecture}}' chat-bot-backend:gemma4-12b-eg2-v1 chat-bot-frontend:linux-amd64
 ```
 
 두 이미지가 `linux/amd64`로 확인되면 [Step 07](Change_model07.md)로 이동합니다.
