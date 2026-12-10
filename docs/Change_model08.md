@@ -59,6 +59,32 @@ nvidia-smi -i 1 --query-compute-apps=gpu_uuid,pid,process_name,used_gpu_memory -
 
 ## 새 챗봇만 중지 또는 재시작
 
+### 기존 컨테이너 직접 중지·시작
+
+Ubuntu 서버의 Linux 셸에서 아래 명령을 실행합니다. 두 명령은 `chat-bot-gemma-docker`의 프런트엔드와 백엔드를 대상으로 합니다.
+
+**중지**
+
+```bash
+docker stop chat-bot-gemma-docker-frontend-1 chat-bot-gemma-docker-backend-1
+```
+
+**다시 시작**
+
+```bash
+docker start chat-bot-gemma-docker-backend-1 chat-bot-gemma-docker-frontend-1
+```
+
+```bash
+docker ps --filter 'name=chat-bot-gemma-docker' --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+```
+
+두 컨테이너가 `healthy`이면 브라우저에서 서버 주소의 `18081`을 엽니다.
+
+### Compose로 중지·재시작
+
+Compose 파일을 사용해 시작과 상태 확인까지 한 번에 진행하려면 `~/chat-bot-gemma-docker`에서 실행합니다.
+
 ```bash
 docker compose -p chat-bot-gemma-docker -f compose.gemma.yaml -f compose.model.yaml stop
 ```
